@@ -145,7 +145,9 @@ export default async function ResultadoBrokerPage() {
         Resultado del broker en USD, devengado por dias de servicio. El servicio es continuo
         a la tarifa diaria que se le factura a FIT: los dias salen de lo facturado ÷ la tarifa
         por dia, y cada mes se queda con los que le tocan por calendario. El traspaso es lo
-        que va a MMG y HF; lo que queda es de PL.
+        que va a MMG y HF; lo que queda es de PL. El estado de cuenta de cada socio, en el
+        Dashboard, cuenta lo devengado el dia que se emite cada factura: los meses pueden
+        diferir, el total de cada socio es el mismo.
       </div>
 
       {bloques.length === 0 && (

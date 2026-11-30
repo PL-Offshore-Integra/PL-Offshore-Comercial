@@ -313,7 +313,11 @@ export default function BrokerTablero({
             </button>
           );
         })}
-        <span className="hint">Todas las barras estan en la misma escala. Toca un mes para ver su detalle.</span>
+        <span className="hint">
+          Todas las barras estan en la misma escala. Toca un mes para ver su detalle. Los meses
+          se reparten por dias de servicio, no por la fecha de emision de cada factura: por eso
+          pueden no coincidir con el estado de cuenta de cada socio, aunque el total es el mismo.
+        </span>
       </div>
 
       {/* Que periodos estan facturados, mes a mes, y si quedo algun dia sin facturar. */}
@@ -623,6 +627,11 @@ function EstadoDeCuenta({
       <span className="hint">
         Devengado: lo que le corresponde de cada factura a FIT, en su fecha de emision. Pagado: lo que
         se le transfirio, incluidos los pagos por cuenta. El saldo es lo que se le debe.
+      </span>
+      <span className="hint" style={{ display: "block", marginTop: 4 }}>
+        Ojo: aca el devengado se cuenta el dia que se emite cada factura, porque es lo que
+        permite cuadrar contra los pagos. La pestana Resultado lo reparte por dias de servicio,
+        asi que sus meses no coinciden con estas fechas; los totales si.
       </span>
     </div>
   );
