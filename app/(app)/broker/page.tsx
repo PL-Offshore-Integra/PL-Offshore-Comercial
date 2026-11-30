@@ -60,6 +60,7 @@ export default async function BrokerDashboardPage() {
       nombre: p.nombre,
       hasta: fs.map((f) => f.periodo_hasta as string | null).filter((x): x is string => !!x).sort().at(-1) ?? null,
       facturado,
+      tarifa: total,
       cobrado: fs.filter((f) => f.cobro_moneda).reduce((a, f) => a + Number(f.importe), 0),
       vencido: fs.filter(vencida).reduce((a, f) => a + Number(f.importe), 0),
       devengado: { PL: parte("PL"), MMG: parte("MMG"), HF: parte("HF") },
