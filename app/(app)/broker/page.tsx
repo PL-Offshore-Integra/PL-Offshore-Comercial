@@ -1,7 +1,7 @@
 import BrokerTablero, { type DatosProyecto } from "@/components/BrokerTablero";
 import TabsBroker from "@/components/TabsBroker";
 import { hoyEnArgentina } from "@/lib/fechas";
-import { INICIO_CON_HORA, resultadoPorMes } from "@/lib/resultadoBroker";
+import { resultadoPorMes } from "@/lib/resultadoBroker";
 import { createClient } from "@/lib/supabase/server";
 import { estadoDeFactura } from "@/lib/types";
 
@@ -16,7 +16,7 @@ export default async function BrokerDashboardPage() {
   const ids = [...new Set((parts ?? []).map((p) => p.proyecto_id as string))];
 
   const { data: proys } = ids.length
-    ? await supabase.from("proyectos").select("id, nro_proyecto, nombre").in("id", ids).order("nro_proyecto")
+    ? await supabase.from("proyectos").select("id, nro_proyecto, nombre, inicio_servicio").in("id", ids).order("nro_proyecto")
     : { data: [] };
   const { data: facts } = ids.length
     ? await supabase
@@ -52,7 +52,7 @@ export default async function BrokerDashboardPage() {
       mios.filter((m) => m.socio === so && m.tipo !== "factura").reduce((a, m) => a + Number(m.importe), 0);
 
     const primera = fs.map((f) => f.periodo_desde as string | null).filter((x): x is string => !!x).sort()[0];
-    const inicio = INICIO_CON_HORA[p.nro_proyecto] ?? primera ?? null;
+    const inicio = (p.inicio_servicio as string | null)?.slice(0, 16) ?? primera ?? null;
 
     return {
       id: p.id,

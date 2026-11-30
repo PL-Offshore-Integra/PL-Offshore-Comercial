@@ -64,12 +64,24 @@ export function resultadoPorMes(
     }
     cursor = siguiente;
   }
+  // A centavos, y el ultimo mes absorbe la diferencia: la suma de los meses
+  // tiene que dar exactamente el total, sin centavos sueltos.
+  const r2 = (v: number) => Math.round(v * 100) / 100;
+  const objetivo: Record<string, number> = Object.fromEntries(
+    reparto.map((r) => [r.socio, r2((totalFacturado * r.usd_por_dia) / tarifa)])
+  );
+  for (const m of meses) {
+    m.ingreso = r2(m.ingreso);
+    for (const k of Object.keys(m.porSocio)) m.porSocio[k] = r2(m.porSocio[k]);
+  }
+  const ultimo = meses[meses.length - 1];
+  if (ultimo) {
+    for (const k of Object.keys(objetivo)) {
+      const sinUltimo = meses.slice(0, -1).reduce((a, m) => a + (m.porSocio[k] ?? 0), 0);
+      ultimo.porSocio[k] = r2(objetivo[k] - sinUltimo);
+    }
+    ultimo.ingreso = r2(totalFacturado - meses.slice(0, -1).reduce((a, m) => a + m.ingreso, 0));
+  }
   return meses;
 }
 
-// Cuando arranco el servicio de cada buque, con la hora. Sale de las facturas:
-// la nota de E-2 del Majestic dice "10/06/2026 20:00". Los proyectos que no
-// estan aca arrancan a las 00:00 de su primera factura.
-export const INICIO_CON_HORA: Record<string, string> = {
-  "PRY-5-2026": "2026-06-10T20:00",
-};

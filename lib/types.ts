@@ -567,6 +567,9 @@ export interface Proyecto {
   consideraciones_especiales: string | null;
   hire_condicion: string | null;
 
+  // Broker: cuando arranco el servicio, con hora (0050).
+  inicio_servicio: string | null;
+
   // Las estimadas vienen de la oportunidad; las reales se cargan cuando pasan.
   fecha_inicio_estimada: string | null;
   fecha_fin_estimada: string | null;

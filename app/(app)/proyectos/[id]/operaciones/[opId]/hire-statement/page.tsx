@@ -125,7 +125,7 @@ export default async function HireStatementDocumentoPage({
                 </div>
               </div>
             </div>
-            <div style={{ display: "flex", gap: 24, fontWeight: 700, paddingTop: 6 }}>
+            <div style={{ display: "flex", gap: 0, fontWeight: 700, paddingTop: 6 }}>
               <span style={{ width: 130 }}>HIRE</span>
               <span>{proyecto.hire_condicion ?? ""}</span>
             </div>

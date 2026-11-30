@@ -244,6 +244,21 @@ export default function ProyectoForm({
           <span className="hint">Es el que sale en el documento en ingles</span>
         </div>
       </div>
+      {proyecto?.estructura_tarifaria === "broker" && (
+        <div className="form-grid">
+          <div className="fg">
+            <label>Inicio del servicio</label>
+            <input
+              type="datetime-local"
+              name="inicio_servicio"
+              defaultValue={(proyecto?.inicio_servicio ?? "").slice(0, 16)}
+            />
+            <span className="hint">
+              Con hora: de aca salen los dias que se devengan mes a mes en Broker PL
+            </span>
+          </div>
+        </div>
+      )}
       {proyecto?.estructura_tarifaria === "time_charter" && (
         <>
           <div className="form-section">Cabecera del hire statement</div>

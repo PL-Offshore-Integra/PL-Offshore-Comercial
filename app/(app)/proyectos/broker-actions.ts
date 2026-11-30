@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { hoyEnArgentina } from "@/lib/fechas";
 import { numeroONulo } from "@/lib/numeros";
 
 const SOCIOS = ["PL", "MMG", "HF"];
@@ -44,6 +45,9 @@ export async function guardarMovimientoBroker(proyectoId: string, formData: Form
   if (!socio || !["MMG", "HF"].includes(socio)) throw new Error("Socio invalido");
   if (!tipo || !TIPOS.includes(tipo)) throw new Error("Tipo invalido");
   if (!fecha) throw new Error("Falta la fecha");
+  if (tipo !== "factura" && fecha > hoyEnArgentina()) {
+    throw new Error("La fecha del pago no puede ser posterior a hoy.");
+  }
   if (importe === null || importe <= 0) throw new Error("El importe debe ser mayor a cero");
 
   const supabase = await createClient();

@@ -66,6 +66,7 @@ function fields(formData: FormData) {
     charter_party: str(formData, "charter_party"),
     consideraciones_especiales: str(formData, "consideraciones_especiales"),
     hire_condicion: str(formData, "hire_condicion"),
+    inicio_servicio: str(formData, "inicio_servicio"),
     // `alcance` no esta: el casillero salio del formulario en 0026 —repetia lo
     // que ya dice la descripcion— y la columna se deja con lo que tenga.
     // Mandarla igual borraria lo que hay en las filas viejas.

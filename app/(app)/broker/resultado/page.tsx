@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import TabsBroker from "@/components/TabsBroker";
 import { createClient } from "@/lib/supabase/server";
-import { INICIO_CON_HORA, resultadoPorMes } from "@/lib/resultadoBroker";
+import { resultadoPorMes } from "@/lib/resultadoBroker";
 
 const NOMBRE_MES = ["", "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
 
@@ -19,7 +19,7 @@ export default async function ResultadoBrokerPage() {
   const ids = [...new Set((parts ?? []).map((p) => p.proyecto_id as string))];
 
   const { data: proys } = ids.length
-    ? await supabase.from("proyectos").select("id, nro_proyecto, nombre").in("id", ids).order("nro_proyecto")
+    ? await supabase.from("proyectos").select("id, nro_proyecto, nombre, inicio_servicio").in("id", ids).order("nro_proyecto")
     : { data: [] };
   const { data: movs } = ids.length
     ? await supabase.from("broker_movimientos").select("proyecto_id, socio, tipo, importe").in("proyecto_id", ids)
@@ -35,7 +35,7 @@ export default async function ResultadoBrokerPage() {
     const fs = (facts ?? []).filter((f) => f.proyecto_id === p.id);
     const facturado = fs.reduce((a, f) => a + Number(f.importe), 0);
     const primera = fs.map((f) => f.periodo_desde as string | null).filter((x): x is string => !!x).sort()[0];
-    const inicio = INICIO_CON_HORA[p.nro_proyecto] ?? primera ?? null;
+    const inicio = (p.inicio_servicio as string | null)?.slice(0, 16) ?? primera ?? null;
     const meses = inicio ? resultadoPorMes(inicio, facturado, reparto) : [];
     const filas: Fila[] = meses.map((m) => ({
       mes: m.mes,
@@ -166,7 +166,7 @@ export default async function ResultadoBrokerPage() {
                 </div>
                 <div className="stat-value">{usd(dev - pag)}</div>
                 <div className="barra-pista" style={{ height: 10, margin: "10px 0 6px" }}>
-                  <div className="barra-seg" style={{ width: `${pct}%`, background: "#0CA30C" }} />
+                  <div className="barra-seg" style={{ width: `${pct}%`, minWidth: 0, background: "#0CA30C" }} />
                 </div>
                 <span className="hint">
                   Le corresponde {usd(dev)} · se le pago {usd(pag)} ({Math.round(pct)}%)

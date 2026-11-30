@@ -193,7 +193,7 @@ export default function BrokerTablero({ proyectos }: { proyectos: DatosProyecto[
               </div>
               <div className="stat-value">{usd0(saldo)}</div>
               <div className="barra-pista" style={{ height: 10, margin: "10px 0 6px" }}>
-                <div className="barra-seg" style={{ width: `${pct}%`, background: "#0CA30C" }} />
+                <div className="barra-seg" style={{ width: `${pct}%`, minWidth: 0, background: "#0CA30C" }} />
               </div>
               <span className="hint">
                 Corresponde {usd0(dev[so])} · pagado {usd0(pag[so])} ({Math.round(pct)}%)
@@ -331,6 +331,9 @@ function EstadoDeCuenta({
   proyectoInicial: string;
 }) {
   const [formAbierto, setFormAbierto] = useState(false);
+  const [proyectoSel, setProyectoSel] = useState(proyectoInicial);
+  const [fechaPago, setFechaPago] = useState("");
+  const [importePago, setImportePago] = useState("");
 
   const lineas: Linea[] = [];
   for (const p of proyectos) {
@@ -369,6 +372,21 @@ function EstadoDeCuenta({
 
   const aplicables = proyectos.filter((p) => p.participacion[socio] > 0);
 
+  // Avisos antes de guardar: no bloquean el importe (un adelanto es legitimo),
+  // pero se ven. La fecha futura si la rechaza tambien el servidor.
+  const elegidoId = aplicables.find((p) => p.id === proyectoSel)?.id ?? aplicables[0]?.id;
+  const delProyecto = aplicables.find((p) => p.id === elegidoId);
+  const saldoProyecto = delProyecto
+    ? delProyecto.facturas.reduce((a, x) => a + x.importe, 0) * delProyecto.participacion[socio] -
+      delProyecto.movimientos
+        .filter((m) => m.socio === socio && m.tipo !== "factura")
+        .reduce((a, m) => a + m.importe, 0)
+    : 0;
+  const importeNum = Number(importePago.replace(/\./g, "").replace(",", ".")) || Number(importePago) || 0;
+  const hoyISO = new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10);
+  const esFutura = fechaPago !== "" && fechaPago > hoyISO;
+  const superaSaldo = importeNum > 0 && importeNum > saldoProyecto + 0.005;
+
   return (
     <div className="card">
       <div className="card-title">
@@ -385,7 +403,8 @@ function EstadoDeCuenta({
             Proyecto
             <select
               name="proyecto_id"
-              defaultValue={aplicables.find((p) => p.id === proyectoInicial)?.id ?? aplicables[0]?.id}
+              value={elegidoId}
+              onChange={(e) => setProyectoSel(e.target.value)}
             >
               {aplicables.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -403,16 +422,28 @@ function EstadoDeCuenta({
           </label>
           <label>
             Fecha
-            <input type="date" name="fecha" required />
+            <input type="date" name="fecha" required value={fechaPago} max={hoyISO} onChange={(e) => setFechaPago(e.target.value)} />
           </label>
           <label>
             Importe USD
-            <input name="importe" inputMode="decimal" required />
+            <input name="importe" inputMode="decimal" required value={importePago} onChange={(e) => setImportePago(e.target.value)} />
           </label>
           <label>
             Referencia
             <input name="referencia" placeholder="Houston-A, transferencia..." />
           </label>
+          <div className="hint" style={{ gridColumn: "1 / -1" }}>
+            Saldo de {delProyecto?.nro ?? ""} antes de este pago: <strong>{usd(saldoProyecto)}</strong>
+            {superaSaldo && (
+              <span style={{ color: "var(--warn)" }}>
+                {" "}
+                · Ojo: este pago supera lo que se le debe en este proyecto
+              </span>
+            )}
+            {esFutura && (
+              <span style={{ color: "var(--danger)" }}> · La fecha es posterior a hoy</span>
+            )}
+          </div>
           <BotonGuardar className="btn btn-amarillo btn-sm">Guardar pago</BotonGuardar>
         </form>
       )}
