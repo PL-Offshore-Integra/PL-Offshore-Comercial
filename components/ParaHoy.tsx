@@ -1,0 +1,174 @@
+import Link from "next/link";
+import AlertasBroker from "@/components/AlertasBroker";
+import { alertasDeBroker, type ProyectoBroker } from "@/lib/alertaBroker";
+import { fechaLegible } from "@/lib/fechas";
+import { sumarPorMoneda, type ParaHoy as Datos } from "@/lib/paraHoy";
+import { netoDeFactura, type Moneda } from "@/lib/types";
+
+const plata = (moneda: Moneda | string, valor: number) =>
+  new Intl.NumberFormat("es-AR", {
+    style: "currency",
+    currency: moneda === "ARS" ? "ARS" : "USD",
+    maximumFractionDigits: 2,
+  }).format(valor);
+
+const montos = (t: [Moneda, number][]) => t.map(([m, v]) => plata(m, v)).join(" + ") || "—";
+
+const dias = (n: number) => `${n} ${n === 1 ? "dia" : "dias"}`;
+
+// Lo primero del tablero: que esta vencido y que falta facturar, de toda
+// Parana Logistica. Dos listas cortas y accionables. Si no hay nada, lo dice.
+export default function ParaHoy({
+  datos,
+  proyectosBroker,
+  hoy,
+}: {
+  datos: Datos;
+  proyectosBroker: ProyectoBroker[];
+  hoy: string;
+}) {
+  const { vencidas, paraFacturar, enCurso, esperando } = datos;
+  const alertasBroker = alertasDeBroker(proyectosBroker, hoy);
+  const todoAlDia = vencidas.length === 0 && paraFacturar.length === 0 && alertasBroker.length === 0;
+
+  return (
+    <div className="card mb16">
+      <div className="card-title">
+        <span>Para hoy</span>
+        {todoAlDia && <span className="text-muted">Todo al dia</span>}
+      </div>
+
+      {vencidas.length > 0 && (
+        <>
+          <div className="form-section">
+            Vencidas · {vencidas.length}{" "}
+            <span className="text-muted">
+              · {montos(sumarPorMoneda(vencidas, (v) => netoDeFactura(v.factura), (v) => v.factura.moneda))}
+            </span>
+          </div>
+          <div className="table-wrap">
+            <table className="tabla-lista">
+              <thead>
+                <tr>
+                  <th>Factura</th>
+                  <th>Cliente</th>
+                  <th>Buque</th>
+                  <th>Vencio</th>
+                  <th>Atraso</th>
+                  <th>Importe</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {vencidas.map(({ factura: f, atraso }) => (
+                  <tr key={f.id}>
+                    <td className="text-mono cel-nro">{f.nro_factura}</td>
+                    <td className="cel-compania">{f.compania ?? "—"}</td>
+                    <td className="text-muted">{f.buque ?? "—"}</td>
+                    <td className="text-mono">{fechaLegible(f.vencimiento)}</td>
+                    <td className="text-mono">
+                      <strong style={{ color: "var(--danger)" }}>{dias(atraso)}</strong>
+                    </td>
+                    <td className="text-mono cel-valor">{plata(f.moneda, netoDeFactura(f))}</td>
+                    <td style={{ textAlign: "right" }}>
+                      <Link href={`/facturacion/${f.id}`} className="btn btn-ghost btn-sm">
+                        Abrir
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+
+      {paraFacturar.length > 0 && (
+        <>
+          <div className="form-section">
+            Falta facturar · {paraFacturar.length}{" "}
+            <span className="text-muted">
+              ·{" "}
+              {montos(
+                sumarPorMoneda(paraFacturar, (p) => p.pendiente.pendiente, (p) => p.pendiente.salida.moneda)
+              )}
+            </span>
+          </div>
+          <div className="table-wrap">
+            <table className="tabla-lista">
+              <thead>
+                <tr>
+                  <th>Nro</th>
+                  <th>Salida</th>
+                  <th>Buque</th>
+                  <th>Termino</th>
+                  <th>Falta facturar</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {paraFacturar.map(({ pendiente: p, desdeFin }) => (
+                  <tr key={p.salida.id}>
+                    <td className="text-mono cel-nro">{p.salida.nro_operacion ?? "-"}</td>
+                    <td className="cel-compania">{p.salida.nombre}</td>
+                    <td className="text-muted">{p.salida.buque ?? "—"}</td>
+                    <td className="text-mono">
+                      {fechaLegible(p.salida.fecha_fin)}
+                      {desdeFin !== null && desdeFin > 0 && (
+                        <span className="text-muted"> · hace {dias(desdeFin)}</span>
+                      )}
+                    </td>
+                    <td className="text-mono cel-valor">
+                      <strong>{plata(p.salida.moneda, p.pendiente)}</strong>
+                    </td>
+                    <td style={{ textAlign: "right" }}>
+                      <Link
+                        href={`/facturacion/nueva?proyecto=${p.salida.proyecto_id}&operacion=${p.salida.id}`}
+                        className="btn btn-amarillo btn-sm"
+                      >
+                        Facturar
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+
+      {alertasBroker.length > 0 && (
+        <>
+          <div className="form-section">Broker · falta facturar el proximo periodo · {alertasBroker.length}</div>
+          <AlertasBroker proyectos={proyectosBroker} hoy={hoy} conBoton />
+        </>
+      )}
+
+      {(enCurso.length > 0 || esperando > 0) && (
+        <p className="text-muted" style={{ fontSize: 13, margin: "12px 0 0" }}>
+          {enCurso.length > 0 && (
+            <>
+              En curso con plata sin facturar:{" "}
+              {enCurso.map((p, i) => (
+                <span key={p.salida.id}>
+                  {i > 0 && " · "}
+                  <Link href={`/proyectos/${p.salida.proyecto_id}/operaciones/${p.salida.id}`}>
+                    {p.salida.nro_operacion ?? p.salida.nombre}
+                  </Link>{" "}
+                  {plata(p.salida.moneda, p.pendiente)}
+                </span>
+              ))}
+              .{" "}
+            </>
+          )}
+          {esperando > 0 && (
+            <>
+              {esperando} {esperando === 1 ? "salida espera" : "salidas esperan"} los dias del cliente para
+              poder facturarse.
+            </>
+          )}
+        </p>
+      )}
+    </div>
+  );
+}

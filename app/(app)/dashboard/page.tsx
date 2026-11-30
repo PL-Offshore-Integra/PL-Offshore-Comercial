@@ -1,7 +1,8 @@
-import AlertasBroker from "@/components/AlertasBroker";
+import ParaHoy from "@/components/ParaHoy";
 import Tablero from "@/components/Tablero";
 import { leerProyectosBroker } from "@/lib/alertaBrokerDatos";
 import { hoyEnArgentina } from "@/lib/fechas";
+import { calcularParaHoy } from "@/lib/paraHoy";
 import { createClient } from "@/lib/supabase/server";
 import type {
   FacturaListada,
@@ -24,7 +25,7 @@ export default async function DashboardPage() {
   const hoy = hoyEnArgentina();
   const proyectosBroker = await leerProyectosBroker(supabase);
 
-  const [{ data: opp, error }, { data: proy }, { data: fact }, { data: sal }] =
+  const [{ data: opp, error }, { data: proy }, { data: fact }, { data: sal }, { data: emp }] =
     await Promise.all([
       supabase.from("oportunidades").select("*").order("valor", { ascending: false }),
       supabase.from("proyectos_con_operaciones").select("*"),
@@ -33,7 +34,17 @@ export default async function DashboardPage() {
         .select("*")
         .order("vencimiento", { ascending: true, nullsFirst: false }),
       supabase.from("operaciones").select("*").neq("estado", "cancelada"),
+      supabase.from("cliente_empresas").select("id, dias_para_facturar"),
     ]);
+
+  // Lo vencido y lo que falta facturar, de toda Parana Logistica: sin filtros.
+  const paraHoy = calcularParaHoy(
+    (fact ?? []) as FacturaListada[],
+    (sal ?? []) as Operacion[],
+    (proy ?? []) as ProyectoConOperaciones[],
+    (emp ?? []) as { id: string; dias_para_facturar: number | null }[],
+    hoy
+  );
 
   return (
     <div>
@@ -43,15 +54,13 @@ export default async function DashboardPage() {
         </div>
       )}
 
-      {/* Lo primero: si el brokeraje tiene periodos sin facturar. */}
-      <AlertasBroker proyectos={proyectosBroker} hoy={hoy} conBoton />
-
       <Tablero
         oportunidades={(opp ?? []) as Oportunidad[]}
         proyectos={(proy ?? []) as ProyectoConOperaciones[]}
         facturas={(fact ?? []) as FacturaListada[]}
         salidas={(sal ?? []) as Operacion[]}
         hoy={hoy}
+        paraHoy={<ParaHoy datos={paraHoy} proyectosBroker={proyectosBroker} hoy={hoy} />}
       />
     </div>
   );

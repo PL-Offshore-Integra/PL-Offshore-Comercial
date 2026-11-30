@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import GraficoCobranza from "@/components/GraficoCobranza";
 import {
   cobranzaPorBuque,
@@ -77,6 +77,7 @@ export default function Tablero({
   facturas,
   salidas,
   hoy,
+  paraHoy,
 }: {
   oportunidades: Oportunidad[];
   proyectos: ProyectoConOperaciones[];
@@ -86,6 +87,9 @@ export default function Tablero({
   // El dia de hoy en hora argentina, calculado en el servidor para que el
   // reloj de la maquina no cambie que esta vencido.
   hoy: string;
+  // Lo vencido y lo que falta facturar. Va justo debajo del grafico de estado
+  // de cuenta: primero se ve el panorama, despues lo que hay que hacer.
+  paraHoy?: ReactNode;
 }) {
   const [anio, setAnio] = useState("todos");
   const [mes, setMes] = useState("todos");
@@ -407,7 +411,7 @@ export default function Tablero({
       {graficos.map((g) => (
         <div key={g.moneda} className="card">
           <div className="card-title">
-            <span>Estado de la plata por buque · {g.moneda}</span>
+            <span>Estado de cuenta por buque · {g.moneda}</span>
             <Link href="/facturacion" className="btn btn-ghost btn-sm">
               Ver el detalle
             </Link>
@@ -440,6 +444,8 @@ export default function Tablero({
           </span>
         </div>
       ))}
+
+      {paraHoy}
 
       {/* ── OPORTUNIDADES ── */}
       {estado === null && (
