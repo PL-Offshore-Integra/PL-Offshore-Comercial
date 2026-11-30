@@ -72,6 +72,8 @@ export default async function BrokerDashboardPage() {
         nro: x.nro_factura,
         fecha: x.fecha_emision as string,
         importe: Number(x.importe),
+        desde: (x.periodo_desde as string | null) ?? null,
+        hasta: (x.periodo_hasta as string | null) ?? null,
       })),
       pagado: { MMG: pagado("MMG"), HF: pagado("HF") },
       meses: (inicio ? resultadoPorMes(inicio, facturado, reparto) : []).map((m) => ({

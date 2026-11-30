@@ -5,6 +5,7 @@ import { useState } from "react";
 import { BotonGuardar } from "@/components/BotonGuardar";
 import { borrarMovimientoBroker, registrarPagoBroker } from "@/app/(app)/proyectos/broker-actions";
 import { fechaLegible } from "@/lib/fechas";
+import { periodosPorMes } from "@/lib/periodosBroker";
 
 // El tablero del brokeraje. Todo en USD. Se filtra por proyecto y cada socio se
 // abre para ver sus pagos: lo importante —lo facturado, lo cobrado, lo que se
@@ -20,7 +21,14 @@ export type DatosProyecto = {
   devengado: { PL: number; MMG: number; HF: number };
   // Que parte de cada factura es de cada socio.
   participacion: { MMG: number; HF: number };
-  facturas: { id: string; nro: string | null; fecha: string; importe: number }[];
+  facturas: {
+    id: string;
+    nro: string | null;
+    fecha: string;
+    importe: number;
+    desde: string | null;
+    hasta: string | null;
+  }[];
   pagado: { MMG: number; HF: number };
   meses: { mes: string; PL: number; MMG: number; HF: number }[];
   movimientos: {
@@ -52,6 +60,9 @@ const TIPO: Record<string, string> = {
   pago_por_cuenta: "Pago por cuenta",
   factura: "Factura del socio",
 };
+
+// dd/mm de una fecha aaaa-mm-dd.
+const corta = (f: string) => `${f.slice(8, 10)}/${f.slice(5, 7)}`;
 
 // Dias corridos de una fecha aaaa-mm-dd a otra, sin pasar por husos.
 function diasEntre(desde: string, hasta: string): number {
@@ -303,6 +314,76 @@ export default function BrokerTablero({
           );
         })}
         <span className="hint">Todas las barras estan en la misma escala. Toca un mes para ver su detalle.</span>
+      </div>
+
+      {/* Que periodos estan facturados, mes a mes, y si quedo algun dia sin facturar. */}
+      <div className="card">
+        <div className="card-title">
+          <span>Periodos facturados por mes</span>
+        </div>
+        {ps.map((p) => {
+          const filas = periodosPorMes(
+            p.facturas.map((f) => ({ nro: f.nro, desde: f.desde ?? "", hasta: f.hasta ?? "" }))
+          );
+          const sinPeriodo = p.facturas.filter((f) => !f.desde || !f.hasta).length;
+          const faltaHoy = p.hasta ? diasEntre(p.hasta, hoy) : 0;
+          const hayFaltantes = filas.some((x) => x.faltan.length > 0);
+          return (
+            <div key={p.id} style={{ marginBottom: 16 }}>
+              {ps.length > 1 && (
+                <div className="cifra" style={{ fontWeight: 600, margin: "4px 0 8px" }}>
+                  {p.nro} · {p.nombre.replace("Broker FIT · ", "")}
+                </div>
+              )}
+              <div className="table-wrap">
+                <table className="tabla-lista">
+                  <thead>
+                    <tr>
+                      <th>Mes</th>
+                      <th>Periodos facturados</th>
+                      <th>Estado</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filas.map((x) => (
+                      <tr key={x.mes}>
+                        <td className="text-mono">
+                          {MES[Number(x.mes.slice(5))]} {x.mes.slice(0, 4)}
+                        </td>
+                        <td className="text-mono">
+                          {x.tramos.map((t, i) => (
+                            <div key={i}>
+                              {corta(t.desde)} → {corta(t.hasta)}{" "}
+                              <span className="text-muted">{t.nro ? `E-${Number(t.nro.split("-").pop())}` : "sin nro"}</span>
+                            </div>
+                          ))}
+                        </td>
+                        <td>
+                          {x.faltan.length === 0 ? (
+                            <span className="badge b-gray">Completo</span>
+                          ) : (
+                            <span className="badge b-red">
+                              Falta {x.faltan.map((g) => `${corta(g.desde)} al ${corta(g.hasta)}`).join(" y ")}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="hint" style={{ marginTop: 6 }}>
+                {filas.length === 0
+                  ? "Ninguna factura tiene periodo cargado."
+                  : hayFaltantes
+                    ? "Hay dias sin facturar entre el primer y el ultimo periodo."
+                    : "Sin huecos: no quedo ningun dia sin facturar entre el primer y el ultimo periodo."}
+                {faltaHoy > 0 && ` Desde el ${fechaLegible(p.hasta)} hasta hoy van ${faltaHoy} ${faltaHoy === 1 ? "dia" : "dias"} sin facturar.`}
+                {sinPeriodo > 0 && ` ${sinPeriodo} ${sinPeriodo === 1 ? "factura no tiene" : "facturas no tienen"} periodo cargado.`}
+              </div>
+            </div>
+          );
+        })}
       </div>
 
       {abiertas.length > 0 && (
