@@ -137,6 +137,13 @@ function seccionFor(pathname: string) {
       sub: "El hire y, si va, lo demas que se le cobra al cliente.",
     };
   }
+  if (pathname.endsWith("/hire-statement")) {
+    return {
+      grupo: "Comercial",
+      titulo: "Hire statement",
+      sub: "El documento listo para sacar en PDF.",
+    };
+  }
   if (pathname.endsWith("/calculo")) {
     return {
       grupo: "Comercial",

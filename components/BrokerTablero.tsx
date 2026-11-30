@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { BotonGuardar } from "@/components/BotonGuardar";
-import { registrarPagoBroker } from "@/app/(app)/proyectos/broker-actions";
+import { borrarMovimientoBroker, registrarPagoBroker } from "@/app/(app)/proyectos/broker-actions";
 import { fechaLegible } from "@/lib/fechas";
 
 // El tablero del brokeraje. Todo en USD. Se filtra por proyecto y cada socio se
@@ -314,6 +314,8 @@ type Linea = {
   concepto: string;
   devengado: number;
   pagado: number;
+  // Solo en los pagos: de donde se borran.
+  pago?: { proyectoId: string; id: string };
 };
 
 // El estado de cuenta de un socio: lo que se le fue devengando con cada factura
@@ -351,6 +353,7 @@ function EstadoDeCuenta({
         concepto: (TIPO[m.tipo] ?? m.tipo) + (m.referencia ? " · " + m.referencia : "") + " · " + p.nro,
         devengado: 0,
         pagado: m.importe,
+        pago: { proyectoId: p.id, id: m.id },
       });
     }
   }
@@ -423,6 +426,7 @@ function EstadoDeCuenta({
               <th style={{ textAlign: "right" }}>Devengado</th>
               <th style={{ textAlign: "right" }}>Pagado</th>
               <th style={{ textAlign: "right" }}>Saldo</th>
+              <th></th>
             </tr>
           </thead>
           <tbody>
@@ -433,6 +437,22 @@ function EstadoDeCuenta({
                 <td className="text-mono cel-valor" style={{ textAlign: "right" }}>{l.devengado > 0 ? usd(l.devengado) : ""}</td>
                 <td className="text-mono cel-valor" style={{ textAlign: "right" }}>{l.pagado > 0 ? usd(l.pagado) : ""}</td>
                 <td className="text-mono cel-valor" style={{ textAlign: "right" }}>{usd(l.saldo)}</td>
+                <td style={{ textAlign: "right" }}>
+                  {l.pago && (
+                    <form
+                      action={borrarMovimientoBroker.bind(null, l.pago.proyectoId, l.pago.id)}
+                      onSubmit={(e) => {
+                        if (!window.confirm("Quitar este pago de " + usd(l.pagado) + "? El saldo del socio vuelve a subir.")) {
+                          e.preventDefault();
+                        }
+                      }}
+                    >
+                      <button type="submit" className="btn btn-sm">
+                        Quitar
+                      </button>
+                    </form>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -445,6 +465,7 @@ function EstadoDeCuenta({
               <td className="text-mono cel-valor" style={{ textAlign: "right" }}>
                 <strong>{usd(totalDev - totalPag)}</strong>
               </td>
+              <td />
             </tr>
           </tfoot>
         </table>
