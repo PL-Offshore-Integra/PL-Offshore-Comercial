@@ -445,7 +445,9 @@ export default function Tablero({
         </div>
       ))}
 
-      {paraHoy}
+      {/* Con un color elegido se esta mirando el detalle: las filas tienen que
+          quedar pegadas al grafico, sin el bloque de en medio. */}
+      {estado === null && paraHoy}
 
       {/* ── OPORTUNIDADES ── */}
       {estado === null && (
