@@ -124,7 +124,8 @@ export default function BrokerTablero({
     }
   }
 
-  const maximo = Math.max(...meses.map(([, x]) => x.PL + x.MMG + x.HF), 1);
+  // Una barra por proyecto y mes, todas en la misma escala.
+  const maximo = Math.max(...ps.flatMap((p) => p.meses.map((m) => m.PL + m.MMG + m.HF)), 1);
 
   const abiertas = ps
     .flatMap((p) => p.abiertas.map((f) => ({ ...f, proyecto: p.nro })))
@@ -296,8 +297,11 @@ export default function BrokerTablero({
           )}
         </div>
         {meses.map(([mes, x]) => {
-          const total = x.PL + x.MMG + x.HF;
+          const totalMes = x.PL + x.MMG + x.HF;
           const atenuado = mesElegido !== null && mesElegido !== mes;
+          const filas = ps
+            .map((p) => ({ p, m: p.meses.find((y) => y.mes === mes) }))
+            .filter((r): r is { p: DatosProyecto; m: DatosProyecto["meses"][number] } => !!r.m);
           return (
             <button
               key={mes}
@@ -319,48 +323,59 @@ export default function BrokerTablero({
                 <span className="barra-nombre">
                   {MES[Number(mes.slice(5))]} {mes.slice(0, 4)}
                 </span>
-                <span className="barra-total">{usd0(total)}</span>
+                <span className="barra-total">{usd0(totalMes)}</span>
               </div>
-              <div className="barra-pista" style={{ width: `${(total / maximo) * 100}%` }}>
-                {(["PL", "MMG", "HF"] as const).map((k) =>
-                  x[k] > 0 ? (
-                    <div
-                      key={k}
-                      className="barra-seg"
-                      style={{ width: `${(x[k] / total) * 100}%`, background: COLOR[k] }}
-                      title={`${k}: ${usd(x[k])}`}
-                    />
-                  ) : null
-                )}
-              </div>
-              <div className="hint" style={{ marginTop: 4 }}>
-                {(facturadoPorMes.get(mes) ?? []).length === 0 ? (
-                  <span>Sin facturar</span>
-                ) : (
-                  (facturadoPorMes.get(mes) ?? []).map((f, i) => (
-                    <span key={f.nro}>
-                      {i > 0 && " · "}
-                      {ps.length > 1 && `${f.nro}: `}
-                      Facturado {f.cubierto.map((c) => `${corta(c.desde)} → ${corta(c.hasta)}`).join(" y ")}
-                      {f.faltan.length > 0 && (
-                        <strong style={{ color: "var(--danger)" }}>
-                          {" "}· falta {f.faltan.map((g) => `${corta(g.desde)} al ${corta(g.hasta)}`).join(" y ")}
-                        </strong>
+              {filas.map(({ p, m }) => {
+                const total = m.PL + m.MMG + m.HF;
+                const corto = p.nro.replace("-2026", "");
+                const fact = (facturadoPorMes.get(mes) ?? []).find((f) => f.nro === corto);
+                return (
+                  <div key={p.id} style={{ marginTop: 6 }}>
+                    {ps.length > 1 && (
+                      <div className="hint" style={{ display: "flex", justifyContent: "space-between" }}>
+                        <span>{corto} · {p.nombre.replace("Broker FIT · ", "")}</span>
+                        <span className="text-mono">{usd0(total)}</span>
+                      </div>
+                    )}
+                    <div className="barra-pista" style={{ width: `${(total / maximo) * 100}%` }}>
+                      {(["PL", "MMG", "HF"] as const).map((k) =>
+                        m[k] > 0 ? (
+                          <div
+                            key={k}
+                            className="barra-seg"
+                            style={{ width: `${(m[k] / total) * 100}%`, background: COLOR[k] }}
+                            title={`${k}: ${usd(m[k])}`}
+                          />
+                        ) : null
                       )}
-                    </span>
-                  ))
-                )}
-              </div>
-              {mesElegido === mes && (
-                <div className="hint" style={{ marginTop: 6 }}>
-                  PL {usd(x.PL)} · MMG {usd(x.MMG)} · HF {usd(x.HF)}
-                </div>
-              )}
+                    </div>
+                    <div className="hint" style={{ marginTop: 3 }}>
+                      {!fact ? (
+                        <span>Sin facturar</span>
+                      ) : (
+                        <span>
+                          Facturado {fact.cubierto.map((c) => `${corta(c.desde)} → ${corta(c.hasta)}`).join(" y ")}
+                          {fact.faltan.length > 0 && (
+                            <strong style={{ color: "var(--danger)" }}>
+                              {" "}· falta {fact.faltan.map((g) => `${corta(g.desde)} al ${corta(g.hasta)}`).join(" y ")}
+                            </strong>
+                          )}
+                        </span>
+                      )}
+                    </div>
+                    {mesElegido === mes && (
+                      <div className="hint" style={{ marginTop: 3 }}>
+                        PL {usd(m.PL)} · MMG {usd(m.MMG)} · HF {usd(m.HF)}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </button>
           );
         })}
         <span className="hint">
-          Todas las barras estan en la misma escala. Toca un mes para ver su detalle. Los meses
+          Una barra por buque, todas en la misma escala. Toca un mes para ver su detalle. Los meses
           se reparten por dias de servicio, no por la fecha de emision de cada factura: por eso
           pueden no coincidir con el estado de cuenta de cada socio, aunque el total es el mismo.
         </span>
