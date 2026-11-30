@@ -108,6 +108,20 @@ export default function BrokerTablero({
       porMes.set(m.mes, x);
     }
   const meses = [...porMes.entries()].sort(([a], [b]) => (a < b ? -1 : 1));
+  // Lo facturado de cada mes, por proyecto: los periodos de las facturas, unidos,
+  // y los dias que ninguna factura cubre.
+  const facturadoPorMes = new Map<string, { nro: string; cubierto: { desde: string; hasta: string }[]; faltan: { desde: string; hasta: string }[] }[]>();
+  for (const p of ps) {
+    const filas = periodosPorMes(
+      p.facturas.map((f) => ({ nro: f.nro, desde: f.desde ?? "", hasta: f.hasta ?? "" }))
+    );
+    for (const x of filas) {
+      const lista = facturadoPorMes.get(x.mes) ?? [];
+      lista.push({ nro: p.nro.replace("-2026", ""), cubierto: x.cubierto, faltan: x.faltan });
+      facturadoPorMes.set(x.mes, lista);
+    }
+  }
+
   const maximo = Math.max(...meses.map(([, x]) => x.PL + x.MMG + x.HF), 1);
 
   const abiertas = ps
@@ -305,6 +319,24 @@ export default function BrokerTablero({
                   ) : null
                 )}
               </div>
+              <div className="hint" style={{ marginTop: 4 }}>
+                {(facturadoPorMes.get(mes) ?? []).length === 0 ? (
+                  <span>Sin facturar</span>
+                ) : (
+                  (facturadoPorMes.get(mes) ?? []).map((f, i) => (
+                    <span key={f.nro}>
+                      {i > 0 && " · "}
+                      {ps.length > 1 && `${f.nro}: `}
+                      Facturado {f.cubierto.map((c) => `${corta(c.desde)} → ${corta(c.hasta)}`).join(" y ")}
+                      {f.faltan.length > 0 && (
+                        <strong style={{ color: "var(--danger)" }}>
+                          {" "}· falta {f.faltan.map((g) => `${corta(g.desde)} al ${corta(g.hasta)}`).join(" y ")}
+                        </strong>
+                      )}
+                    </span>
+                  ))
+                )}
+              </div>
               {mesElegido === mes && (
                 <div className="hint" style={{ marginTop: 6 }}>
                   PL {usd(x.PL)} · MMG {usd(x.MMG)} · HF {usd(x.HF)}
@@ -318,76 +350,6 @@ export default function BrokerTablero({
           se reparten por dias de servicio, no por la fecha de emision de cada factura: por eso
           pueden no coincidir con el estado de cuenta de cada socio, aunque el total es el mismo.
         </span>
-      </div>
-
-      {/* Que periodos estan facturados, mes a mes, y si quedo algun dia sin facturar. */}
-      <div className="card">
-        <div className="card-title">
-          <span>Periodos facturados por mes</span>
-        </div>
-        {ps.map((p) => {
-          const filas = periodosPorMes(
-            p.facturas.map((f) => ({ nro: f.nro, desde: f.desde ?? "", hasta: f.hasta ?? "" }))
-          );
-          const sinPeriodo = p.facturas.filter((f) => !f.desde || !f.hasta).length;
-          const faltaHoy = p.hasta ? diasEntre(p.hasta, hoy) : 0;
-          const hayFaltantes = filas.some((x) => x.faltan.length > 0);
-          return (
-            <div key={p.id} style={{ marginBottom: 16 }}>
-              {ps.length > 1 && (
-                <div className="cifra" style={{ fontWeight: 600, margin: "4px 0 8px" }}>
-                  {p.nro} · {p.nombre.replace("Broker FIT · ", "")}
-                </div>
-              )}
-              <div className="table-wrap">
-                <table className="tabla-lista">
-                  <thead>
-                    <tr>
-                      <th>Mes</th>
-                      <th>Periodos facturados</th>
-                      <th>Estado</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filas.map((x) => (
-                      <tr key={x.mes}>
-                        <td className="text-mono">
-                          {MES[Number(x.mes.slice(5))]} {x.mes.slice(0, 4)}
-                        </td>
-                        <td className="text-mono">
-                          {x.tramos.map((t, i) => (
-                            <div key={i}>
-                              {corta(t.desde)} → {corta(t.hasta)}{" "}
-                              <span className="text-muted">{t.nro ? `E-${Number(t.nro.split("-").pop())}` : "sin nro"}</span>
-                            </div>
-                          ))}
-                        </td>
-                        <td>
-                          {x.faltan.length === 0 ? (
-                            <span className="badge b-gray">Completo</span>
-                          ) : (
-                            <span className="badge b-red">
-                              Falta {x.faltan.map((g) => `${corta(g.desde)} al ${corta(g.hasta)}`).join(" y ")}
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <div className="hint" style={{ marginTop: 6 }}>
-                {filas.length === 0
-                  ? "Ninguna factura tiene periodo cargado."
-                  : hayFaltantes
-                    ? "Hay dias sin facturar entre el primer y el ultimo periodo."
-                    : "Sin huecos: no quedo ningun dia sin facturar entre el primer y el ultimo periodo."}
-                {faltaHoy > 0 && ` Desde el ${fechaLegible(p.hasta)} hasta hoy van ${faltaHoy} ${faltaHoy === 1 ? "dia" : "dias"} sin facturar.`}
-                {sinPeriodo > 0 && ` ${sinPeriodo} ${sinPeriodo === 1 ? "factura no tiene" : "facturas no tienen"} periodo cargado.`}
-              </div>
-            </div>
-          );
-        })}
       </div>
 
       {abiertas.length > 0 && (

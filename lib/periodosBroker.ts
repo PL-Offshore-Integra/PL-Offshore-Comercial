@@ -14,6 +14,9 @@ export type PeriodoFacturado = { nro: string | null; desde: string; hasta: strin
 
 export type MesFacturado = {
   mes: string; // aaaa-mm
+  // Lo facturado en el mes, con los periodos unidos: normalmente un solo
+  // tramo seguido, o varios si hay huecos.
+  cubierto: { desde: string; hasta: string }[];
   // Los periodos que tocan el mes, recortados al mes, con su factura.
   tramos: { nro: string | null; desde: string; hasta: string }[];
   // Dias del mes, dentro de lo facturado, que ninguna factura cubre.
@@ -51,16 +54,22 @@ export function periodosPorMes(periodos: PeriodoFacturado[]): MesFacturado[] {
     const a = Math.max(iniMes, primero);
     const b = Math.min(finMes, ultimo);
 
-    const faltan: MesFacturado["faltan"] = [];
-    let corte: number | null = null;
-    for (let d = a; d <= b + 1; d++) {
-      const falta = d <= b && !cubierto.has(d);
-      if (falta && corte === null) corte = d;
-      if (!falta && corte !== null) {
-        faltan.push({ desde: deDia(corte), hasta: deDia(d - 1) });
-        corte = null;
+    // Tramos seguidos de dias que cumplen `cond`, entre a y b.
+    const tramosDe = (cond: (d: number) => boolean) => {
+      const out: { desde: string; hasta: string }[] = [];
+      let corte: number | null = null;
+      for (let d = a; d <= b + 1; d++) {
+        const si = d <= b && cond(d);
+        if (si && corte === null) corte = d;
+        if (!si && corte !== null) {
+          out.push({ desde: deDia(corte), hasta: deDia(d - 1) });
+          corte = null;
+        }
       }
-    }
+      return out;
+    };
+    const faltan = tramosDe((d) => !cubierto.has(d));
+    const unido = tramosDe((d) => cubierto.has(d));
 
     const tramos = validos
       .filter((p) => p.desde <= finMes && p.hasta >= iniMes)
@@ -71,7 +80,7 @@ export function periodosPorMes(periodos: PeriodoFacturado[]): MesFacturado[] {
         hasta: deDia(Math.min(p.hasta, finMes)),
       }));
 
-    meses.push({ mes: `${y}-${String(m + 1).padStart(2, "0")}`, tramos, faltan });
+    meses.push({ mes: `${y}-${String(m + 1).padStart(2, "0")}`, cubierto: unido, tramos, faltan });
     m += 1;
     if (m > 11) {
       m = 0;
