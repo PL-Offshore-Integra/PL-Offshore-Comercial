@@ -53,7 +53,22 @@ const TIPO: Record<string, string> = {
   factura: "Factura del socio",
 };
 
-export default function BrokerTablero({ proyectos }: { proyectos: DatosProyecto[] }) {
+// Dias corridos de una fecha aaaa-mm-dd a otra, sin pasar por husos.
+function diasEntre(desde: string, hasta: string): number {
+  const [a, b] = [desde, hasta].map((f) => {
+    const [y, m, d] = f.slice(0, 10).split("-").map(Number);
+    return Date.UTC(y, m - 1, d);
+  });
+  return Math.round((b - a) / 86_400_000);
+}
+
+export default function BrokerTablero({
+  proyectos,
+  hoy,
+}: {
+  proyectos: DatosProyecto[];
+  hoy: string;
+}) {
   const [elegido, setElegido] = useState<string>("todos");
   const [socioAbierto, setSocioAbierto] = useState<"MMG" | "HF" | null>(null);
   const [mesElegido, setMesElegido] = useState<string | null>(null);
@@ -114,12 +129,35 @@ export default function BrokerTablero({ proyectos }: { proyectos: DatosProyecto[
       </div>
 
       {/* Lo que se facturo y se cobro. */}
-      <div className="stats">
+      <div className="stats" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
+        <div className="stat">
+          <div className="stat-label">Facturado hasta</div>
+          {ps.filter((p) => p.hasta).length === 0 ? (
+            <div className="stat-value">—</div>
+          ) : (
+            ps
+              .filter((p) => p.hasta)
+              .map((p) => {
+                const dias = diasEntre(p.hasta as string, hoy);
+                return (
+                  <div key={p.id} style={{ marginTop: ps.length > 1 ? 6 : 0 }}>
+                    <div className={ps.length > 1 ? "cifra" : "stat-value"} style={ps.length > 1 ? { fontSize: 20, fontWeight: 600 } : undefined}>
+                      {fechaLegible(p.hasta)}
+                    </div>
+                    <span className="hint">
+                      {ps.length > 1 ? `${p.nro} · ` : ""}
+                      {dias > 0 ? `${dias} ${dias === 1 ? "dia" : "dias"} sin facturar` : dias === 0 ? "al dia, hasta hoy" : `adelantado ${-dias} ${dias === -1 ? "dia" : "dias"}`}
+                    </span>
+                  </div>
+                );
+              })
+          )}
+        </div>
         <div className="stat">
           <div className="stat-label">Facturado a FIT</div>
           <div className="stat-value">{usd0(facturado)}</div>
           <span className="hint">
-            {ps.length === 1 && ps[0].hasta ? `hasta ${fechaLegible(ps[0].hasta)}` : `${ps.length} proyectos`}
+            {ps.length === 1 ? ps[0].nro : `${ps.length} proyectos`}
           </span>
         </div>
         <div className="stat">
