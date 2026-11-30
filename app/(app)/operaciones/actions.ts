@@ -82,6 +82,7 @@ function fields(formData: FormData) {
   return {
     nombre: str(formData, "nombre") ?? "",
     buque: str(formData, "buque"),
+    centro_costo_id: str(formData, "centro_costo_id"),
     cliente_final: str(formData, "cliente_final"),
     // La zona sale del maestro (0027). La columna vieja `zona`, de texto
     // libre, no esta aca: el formulario dejo de mandarla y se queda con lo que

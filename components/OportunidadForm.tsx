@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { BotonGuardar } from "@/components/BotonGuardar";
 import ClientePicker from "@/components/ClientePicker";
+import BuquePicker from "@/components/BuquePicker";
 import ZonaPicker from "@/components/ZonaPicker";
 import {
   calcularValor,
@@ -166,14 +167,11 @@ export default function OportunidadForm({
         />
       </div>
       <div className="form-grid">
-        <div className="fg">
-          <label>Buque que se podria usar</label>
-          <input
-            name="buque"
-            defaultValue={oportunidad?.buque ?? ""}
-            placeholder="Atlantic Dama"
-          />
-        </div>
+        <BuquePicker
+          label="Buque que se podria usar"
+          centroId={oportunidad?.centro_costo_id}
+          buque={oportunidad?.buque}
+        />
         {/* Donde se haria. Va en La tarea y no en condiciones comerciales:
             es parte de que hay que hacer, no de como se cobra. */}
         <ZonaPicker

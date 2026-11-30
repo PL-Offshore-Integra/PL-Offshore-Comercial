@@ -372,6 +372,7 @@ export interface Oportunidad {
   // Para quien es el trabajo, cuando no es el mismo que firma.
   cliente_final: string | null;
   buque: string | null;
+  centro_costo_id: string | null;
   estructura_tarifaria: EstructuraTarifaria;
   motivo_perdida: string | null;
   competidor: string | null;
@@ -547,6 +548,7 @@ export interface Proyecto {
   cliente_final: string | null;
 
   buque: string | null;
+  centro_costo_id: string | null;
   descripcion: string | null;
   // El formulario dejo de pedirlo en 0026: repetia lo que ya dice
   // `descripcion`. La columna queda con lo que tenia y nadie la escribe.
@@ -639,6 +641,7 @@ export interface Operacion {
   // Que buque salio de verdad, y para quien fue este trabajo. Los dos pueden
   // cambiar entre una salida y otra del mismo proyecto.
   buque: string | null;
+  centro_costo_id: string | null;
   cliente_final: string | null;
   // Texto libre, historico: lo reemplazo `zona_id` en 0027 y el formulario
   // dejo de escribirlo.
@@ -743,6 +746,7 @@ export interface Plantilla {
   cliente_final: string | null;
 
   buque: string | null;
+  centro_costo_id: string | null;
   // Igual que en el proyecto: el formulario dejo de pedirlo en 0026 y la
   // columna queda con lo que tenia.
   alcance: string | null;

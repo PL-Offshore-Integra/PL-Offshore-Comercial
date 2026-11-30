@@ -192,7 +192,7 @@ export default async function ProyectoPage({
       <div className="card">
         <div className="card-title">
           <span>
-            Salidas ({operaciones.length})
+            {proyecto.estructura_tarifaria === "time_charter" ? "Hire statements" : "Salidas"} ({operaciones.length})
             {operaciones.length > 0 && (
               <span className="text-muted">
                 {" "}
@@ -225,8 +225,9 @@ export default async function ProyectoPage({
 
         {operaciones.length === 0 ? (
           <div className="empty-state">
-            Todavia no hay salidas cargadas. Cada trabajo concreto —con sus
-            fechas, su buque y su tarifa— es una salida de este proyecto.
+            {proyecto.estructura_tarifaria === "time_charter"
+              ? "Todavia no hay hire statements cargados. Cada periodo de alquiler es un hire statement de este proyecto."
+              : "Todavia no hay salidas cargadas. Cada trabajo concreto —con sus fechas, su buque y su tarifa— es una salida de este proyecto."}
           </div>
         ) : (
           <div className="table-wrap">
@@ -234,7 +235,7 @@ export default async function ProyectoPage({
               <thead>
                 <tr>
                   <th>Nro</th>
-                  <th>Salida</th>
+                  <th>{proyecto.estructura_tarifaria === "time_charter" ? "Hire statement" : "Salida"}</th>
                   <th>Estado</th>
                   <th>Buque</th>
                   <th>Cliente final</th>

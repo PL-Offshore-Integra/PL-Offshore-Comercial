@@ -57,6 +57,7 @@ function fields(formData: FormData) {
     // saber al firmar.
     cliente_final: str(formData, "cliente_final"),
     buque: str(formData, "buque"),
+    centro_costo_id: str(formData, "centro_costo_id"),
     descripcion: str(formData, "descripcion"),
     // El alcance en una linea para el track record, en los dos idiomas (0031).
     scope_es: str(formData, "scope_es"),

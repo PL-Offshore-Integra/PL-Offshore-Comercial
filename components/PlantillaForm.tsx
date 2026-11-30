@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { BotonGuardar } from "@/components/BotonGuardar";
+import BuquePicker from "@/components/BuquePicker";
 import {
   camposConAdicionales,
   CONTRATACIONES,
@@ -173,14 +174,11 @@ export default function PlantillaForm({
 
       <div className="form-section">El trabajo</div>
       <div className="form-grid">
-        <div className="fg">
-          <label>Buque habitual</label>
-          <input
-            name="buque"
-            defaultValue={plantilla?.buque ?? ""}
-            placeholder="Golondrina de Mar"
-          />
-        </div>
+        <BuquePicker
+          label="Buque habitual"
+          centroId={plantilla?.centro_costo_id}
+          buque={plantilla?.buque}
+        />
         {/* "Alcance" salio de aca en 0026: era un casillero de una palabra que
             repetia lo que ya dice "en que consiste". La columna queda con lo
             que tenia. */}

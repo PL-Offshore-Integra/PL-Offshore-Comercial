@@ -90,6 +90,7 @@ function fields(formData: FormData) {
     // 0002
     cliente_final: str(formData, "cliente_final"),
     buque: str(formData, "buque"),
+    centro_costo_id: str(formData, "centro_costo_id"),
     estructura_tarifaria: estructuraValida(str(formData, "estructura_tarifaria")),
     // 0003
     fecha_inicio_estimada: str(formData, "fecha_inicio_estimada"),

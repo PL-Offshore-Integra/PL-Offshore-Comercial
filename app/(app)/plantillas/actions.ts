@@ -44,6 +44,8 @@ function fields(formData: FormData) {
 
     buque: str(formData, "buque"),
 
+    centro_costo_id: str(formData, "centro_costo_id"),
+
     moneda: str(formData, "moneda") === "ARS" ? "ARS" : "USD",
     iva: str(formData, "iva") === "exento" ? "exento" : "21",
     estructura_tarifaria: estructuraValida(str(formData, "estructura_tarifaria")),

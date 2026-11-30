@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { BotonGuardar } from "@/components/BotonGuardar";
+import BuquePicker from "@/components/BuquePicker";
 import ZonaPicker from "@/components/ZonaPicker";
 import { aInputLocal, diasLegibles } from "@/lib/fechas";
 import {
@@ -236,15 +237,12 @@ export default function OperacionForm({
             placeholder="Palena Star"
           />
         </div>
-        <div className="fg">
-          <label>Supply</label>
-          <input
-            name="buque"
-            defaultValue={operacion?.buque ?? proyecto.buque ?? ""}
-            placeholder="Golondrina de Mar"
-          />
-          <span className="hint">El buque nuestro</span>
-        </div>
+        <BuquePicker
+          label="Supply"
+          ayuda="El buque nuestro"
+          centroId={operacion ? operacion.centro_costo_id : proyecto.centro_costo_id}
+          buque={operacion?.buque ?? proyecto.buque}
+        />
         <div className="fg">
           <label>Fecha desde</label>
           <input

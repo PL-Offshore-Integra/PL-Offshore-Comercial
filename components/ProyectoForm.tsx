@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { BotonGuardar } from "@/components/BotonGuardar";
 import ClientePicker from "@/components/ClientePicker";
+import BuquePicker from "@/components/BuquePicker";
 import ZonaPicker from "@/components/ZonaPicker";
 import { aInputLocal } from "@/lib/fechas";
 import {
@@ -298,14 +299,14 @@ export default function ProyectoForm({
         </>
       )}
       <div className="form-grid">
-        <div className="fg">
-          <label>Buque</label>
-          <input
-            name="buque"
-            defaultValue={desde(proyecto?.buque, oportunidad?.buque, plantilla?.buque)}
-            placeholder="Atlantic Dama"
-          />
-        </div>
+        <BuquePicker
+          centroId={
+            proyecto
+              ? proyecto.centro_costo_id
+              : (oportunidad?.centro_costo_id ?? plantilla?.centro_costo_id)
+          }
+          buque={desde(proyecto?.buque, oportunidad?.buque, plantilla?.buque)}
+        />
         {/* "Alcance (categoria)" salio de aca en 0026: era un casillero de una
             palabra que repetia lo que ya dice "en que consiste" arriba. La
             columna queda con lo que tenga. */}
