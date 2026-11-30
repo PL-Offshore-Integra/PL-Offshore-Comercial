@@ -1,4 +1,6 @@
+import AlertasBroker from "@/components/AlertasBroker";
 import Tablero from "@/components/Tablero";
+import { leerProyectosBroker } from "@/lib/alertaBrokerDatos";
 import { hoyEnArgentina } from "@/lib/fechas";
 import { createClient } from "@/lib/supabase/server";
 import type {
@@ -19,6 +21,8 @@ import type {
 // vencida, y el reloj de la maquina de quien mira no deberia poder cambiarlo.
 export default async function DashboardPage() {
   const supabase = await createClient();
+  const hoy = hoyEnArgentina();
+  const proyectosBroker = await leerProyectosBroker(supabase);
 
   const [{ data: opp, error }, { data: proy }, { data: fact }, { data: sal }] =
     await Promise.all([
@@ -39,12 +43,15 @@ export default async function DashboardPage() {
         </div>
       )}
 
+      {/* Lo primero: si el brokeraje tiene periodos sin facturar. */}
+      <AlertasBroker proyectos={proyectosBroker} hoy={hoy} conBoton />
+
       <Tablero
         oportunidades={(opp ?? []) as Oportunidad[]}
         proyectos={(proy ?? []) as ProyectoConOperaciones[]}
         facturas={(fact ?? []) as FacturaListada[]}
         salidas={(sal ?? []) as Operacion[]}
-        hoy={hoyEnArgentina()}
+        hoy={hoy}
       />
     </div>
   );

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import FiltrosFacturacion from "@/components/FiltrosFacturacion";
+import AlertasBroker from "@/components/AlertasBroker";
 import GraficoCobranza from "@/components/GraficoCobranza";
 import {
   diasAlCobro,
@@ -53,7 +54,7 @@ export default async function FacturacionPage({
   const supabase = await createClient();
   const hoy = hoyEnArgentina();
 
-  const [{ data, error }, { data: sal }, { data: proy }, { data: emp }] = await Promise.all([
+  const [{ data, error }, { data: sal }, { data: proy }, { data: emp }, { data: parts }] = await Promise.all([
     supabase
       .from("facturas_listado")
       .select("*")
@@ -71,6 +72,8 @@ export default async function FacturacionPage({
       .from("proyectos")
       .select("id, nro_proyecto, nombre, compania, cliente_empresa_id, buque, estructura_tarifaria"),
     supabase.from("cliente_empresas").select("id, nombre, dias_para_facturar"),
+    // Lo que se le factura a FIT por dia (suma del reparto), para sugerir el importe del proximo periodo.
+    supabase.from("proyecto_participaciones").select("proyecto_id, usd_por_dia"),
   ]);
 
   const todasLasFacturas = (data ?? []) as FacturaListada[];
@@ -267,6 +270,26 @@ export default async function FacturacionPage({
     }))
     .filter((g) => g.items.length > 0);
 
+  // Alerta de los proyectos de brokeraje: se facturan por adelantado, asi que
+  // lo facturado tiene que cubrir hasta hoy. Se calcula con TODAS las facturas,
+  // no con las filtradas: un filtro no puede esconder un periodo sin facturar.
+  const brokerAlertas = proyectos
+    .filter((p) => p.estructura_tarifaria === "broker")
+    .map((p) => ({
+      id: p.id,
+      nro: p.nro_proyecto ?? "",
+      nombre: p.nombre,
+      hasta:
+        todasLasFacturas
+          .filter((f) => f.proyecto_id === p.id && f.periodo_hasta)
+          .map((f) => f.periodo_hasta as string)
+          .sort()
+          .at(-1) ?? null,
+      tarifa: ((parts ?? []) as { proyecto_id: string; usd_por_dia: number }[])
+        .filter((x) => x.proyecto_id === p.id)
+        .reduce((a, x) => a + Number(x.usd_por_dia), 0),
+    }));
+
   return (
     <div>
       {error && (
@@ -276,6 +299,8 @@ export default async function FacturacionPage({
           <span className="text-mono">supabase/migrations/0028_facturacion.sql</span>.
         </div>
       )}
+
+      <AlertasBroker proyectos={brokerAlertas} hoy={hoy} conBoton />
 
       {todasLasFacturas.length > 0 && (
         <FiltrosFacturacion

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { BotonGuardar } from "@/components/BotonGuardar";
 import { borrarMovimientoBroker, registrarPagoBroker } from "@/app/(app)/proyectos/broker-actions";
 import { fechaLegible } from "@/lib/fechas";
+import AlertasBroker from "@/components/AlertasBroker";
 import { periodosPorMes } from "@/lib/periodosBroker";
 
 // El tablero del brokeraje. Todo en USD. Se filtra por proyecto y cada socio se
@@ -67,17 +68,6 @@ const TIPO: Record<string, string> = {
 
 // dd/mm de una fecha aaaa-mm-dd.
 const corta = (f: string) => `${f.slice(8, 10)}/${f.slice(5, 7)}`;
-
-// Una fecha aaaa-mm-dd mas n dias.
-function masDias(f: string, n: number): string {
-  const [y, m, d] = f.slice(0, 10).split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
-}
-
-// El broker se factura por adelantado, en periodos de 15 dias. Con menos de
-// este margen de cobertura ya hay que preparar el que sigue.
-const PERIODO_DIAS = 15;
-const AVISO_DIAS = 3;
 
 // Dias corridos de una fecha aaaa-mm-dd a otra, sin pasar por husos.
 function diasEntre(desde: string, hasta: string): number {
@@ -183,32 +173,11 @@ export default function BrokerTablero({
 
       {/* Alertas: el broker se factura por adelantado, asi que lo facturado tiene que
           cubrir hasta hoy y unos dias mas. */}
-      {ps
-        .filter((p) => p.hasta)
-        .map((p) => {
-          const sinCubrir = diasEntre(p.hasta as string, hoy); // >0: dias de servicio sin facturar
-          if (sinCubrir <= -AVISO_DIAS) return null;
-          const desde = masDias(p.hasta as string, 1);
-          const hasta = masDias(desde, PERIODO_DIAS - 1);
-          const atrasada = sinCubrir > 0;
-          return (
-            <div key={p.id} className={`info-box ${atrasada ? "danger" : "warn"} mb16`}>
-              <strong>
-                {p.nro.replace("-2026", "")} · {p.nombre.replace("Broker FIT · ", "")}:
-              </strong>{" "}
-              {atrasada
-                ? `faltan facturar ${diasTxt(sinCubrir)}. Lo facturado llega hasta el ${fechaLegible(p.hasta)} y hoy es ${fechaLegible(hoy)}.`
-                : sinCubrir === 0
-                  ? `lo facturado llega justo hasta hoy (${fechaLegible(p.hasta)}). Manana ya queda sin cubrir.`
-                  : `lo facturado llega hasta el ${fechaLegible(p.hasta)}: quedan ${diasTxt(-sinCubrir)} de cobertura.`}
-              <div className="hint" style={{ marginTop: 4 }}>
-                Seria facturar el periodo {corta(desde)} → {corta(hasta)} ({PERIODO_DIAS} dias)
-                {p.tarifa > 0 && ` por ${usd(p.tarifa * PERIODO_DIAS)}`}. Es una sugerencia por
-                continuidad; las fechas las confirmas vos.
-              </div>
-            </div>
-          );
-        })}
+      <AlertasBroker
+        proyectos={ps.map((p) => ({ id: p.id, nro: p.nro, nombre: p.nombre, hasta: p.hasta, tarifa: p.tarifa }))}
+        hoy={hoy}
+        conBoton
+      />
 
       {/* Lo que se facturo y se cobro. */}
       <div className="stats" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
