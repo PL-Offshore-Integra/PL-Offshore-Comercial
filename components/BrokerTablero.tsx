@@ -26,6 +26,7 @@ export type DatosProyecto = {
     nro: string | null;
     fecha: string;
     importe: number;
+    cobro: string | null;
     desde: string | null;
     hasta: string | null;
   }[];
@@ -42,6 +43,7 @@ export type DatosProyecto = {
   abiertas: {
     id: string;
     nro: string | null;
+    fecha: string;
     vencimiento: string | null;
     importe: number;
     vencida: boolean;
@@ -127,6 +129,18 @@ export default function BrokerTablero({
   const abiertas = ps
     .flatMap((p) => p.abiertas.map((f) => ({ ...f, proyecto: p.nro })))
     .sort((a, b) => String(a.vencimiento).localeCompare(String(b.vencimiento)));
+
+  // Cuanto tarda FIT en pagar: dias de la emision de cada factura a su cobro.
+  // FIT le paga a PL recien cuando T&T Salvage le paga a FIT, asi que el plazo
+  // no lo fija el vencimiento sino ese circuito.
+  const demoras = ps
+    .flatMap((p) => p.facturas.map((f) => ({ nro: f.nro, dias: f.cobro ? diasEntre(f.fecha, f.cobro) : null })))
+    .filter((d): d is { nro: string | null; dias: number } => d.dias !== null);
+  const promedio = demoras.length ? demoras.reduce((a, d) => a + d.dias, 0) / demoras.length : null;
+  const masRapida = demoras.length ? demoras.reduce((a, d) => (d.dias < a.dias ? d : a)) : null;
+  const masLenta = demoras.length ? demoras.reduce((a, d) => (d.dias > a.dias ? d : a)) : null;
+  const nroCorto = (n: string | null) => (n ? `E-${Number(n.split("-").pop())}` : "sin nro");
+  const diasTxt = (n: number) => `${n} ${n === 1 ? "dia" : "dias"}`;
 
   const totalReparto = dev.PL + dev.MMG + dev.HF || 1;
 
@@ -352,6 +366,36 @@ export default function BrokerTablero({
         </span>
       </div>
 
+      {/* Cuanto tarda FIT en pagar, y cuanto lleva esperando cada factura abierta. */}
+      {demoras.length > 0 && (
+        <div className="card">
+          <div className="card-title">
+            <span>Demora de cobro · dias desde la emision</span>
+          </div>
+          <div className="stats" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", marginBottom: 8 }}>
+            <div className="stat">
+              <div className="stat-label">Demora promedio</div>
+              <div className="stat-value">{diasTxt(Math.round(promedio ?? 0))}</div>
+              <span className="hint">{demoras.length} facturas cobradas</span>
+            </div>
+            <div className="stat">
+              <div className="stat-label">La mas rapida</div>
+              <div className="stat-value">{diasTxt(masRapida?.dias ?? 0)}</div>
+              <span className="hint">{nroCorto(masRapida?.nro ?? null)}</span>
+            </div>
+            <div className="stat">
+              <div className="stat-label">La mas lenta</div>
+              <div className="stat-value">{diasTxt(masLenta?.dias ?? 0)}</div>
+              <span className="hint">{nroCorto(masLenta?.nro ?? null)}</span>
+            </div>
+          </div>
+          <span className="hint">
+            FIT le paga a PL recien cuando T&T Salvage le paga a FIT, por eso el plazo no
+            sigue el vencimiento de la factura. Se cuenta desde la fecha de emision hasta la fecha de cobro cargada.
+          </span>
+        </div>
+      )}
+
       {abiertas.length > 0 && (
         <div className="card">
           <div className="card-title">
@@ -364,6 +408,7 @@ export default function BrokerTablero({
                   <th>Factura</th>
                   <th>Proyecto</th>
                   <th>Vencimiento</th>
+                  <th>Esperando</th>
                   <th style={{ textAlign: "right" }}>Importe</th>
                   <th>Estado</th>
                 </tr>
@@ -376,6 +421,12 @@ export default function BrokerTablero({
                     </td>
                     <td className="text-mono">{f.proyecto}</td>
                     <td className="text-mono">{fechaLegible(f.vencimiento)}</td>
+                    <td className="text-mono">
+                      {diasTxt(diasEntre(f.fecha, hoy))}
+                      {promedio !== null && diasEntre(f.fecha, hoy) > promedio && (
+                        <span className="hint"> · mas que el promedio</span>
+                      )}
+                    </td>
                     <td className="text-mono cel-valor" style={{ textAlign: "right" }}>{usd(f.importe)}</td>
                     <td>
                       <span className={`badge ${f.vencida ? "b-red" : "b-gray"}`}>

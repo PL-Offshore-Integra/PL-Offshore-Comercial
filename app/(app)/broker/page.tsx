@@ -21,7 +21,7 @@ export default async function BrokerDashboardPage() {
   const { data: facts } = ids.length
     ? await supabase
         .from("facturas")
-        .select("id, proyecto_id, nro_factura, fecha_emision, importe, vencimiento, cobro_moneda, periodo_desde, periodo_hasta")
+        .select("id, proyecto_id, nro_factura, fecha_emision, importe, vencimiento, cobro_moneda, cobro_fecha, periodo_desde, periodo_hasta")
         .in("proyecto_id", ids)
     : { data: [] };
   const { data: movs } = ids.length
@@ -72,6 +72,7 @@ export default async function BrokerDashboardPage() {
         nro: x.nro_factura,
         fecha: x.fecha_emision as string,
         importe: Number(x.importe),
+        cobro: (x.cobro_fecha as string | null) ?? null,
         desde: (x.periodo_desde as string | null) ?? null,
         hasta: (x.periodo_hasta as string | null) ?? null,
       })),
@@ -95,6 +96,7 @@ export default async function BrokerDashboardPage() {
         .map((f) => ({
           id: f.id,
           nro: f.nro_factura,
+          fecha: f.fecha_emision as string,
           vencimiento: f.vencimiento,
           importe: Number(f.importe),
           vencida: vencida(f),
