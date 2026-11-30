@@ -196,30 +196,15 @@ async function recalcularValorDeRenglones(supabase: Cliente, operacionId: string
   if (eUpd) throw new Error(eUpd.message);
 }
 
-// Un hire statement nuevo: una salida del proyecto con sus renglones. El hire
-// siempre va; lo demas, solo si se lo tildo. Hereda del proyecto lo que la
-// salida de un time charter hereda siempre: buque, cliente, moneda, IVA, zona.
-export async function crearHireStatement(formData: FormData) {
-  const supabase = await createClient();
-
-  const proyectoId = str(formData, "proyecto_id");
-  if (!proyectoId) throw new Error("El statement necesita un proyecto.");
-  const nombre = str(formData, "nombre");
-  if (!nombre) throw new Error("El statement necesita un nombre.");
-
+// Lo que el formulario de un hire statement manda, ya validado: las fechas
+// y los renglones. Lo usan crear y editar para que no puedan diferir.
+function leerHireStatement(formData: FormData) {
   const desde = fechaHora(formData, "hire_desde");
   const hasta = fechaHora(formData, "hire_hasta");
   const precioHire = numOrNull(formData.get("hire_precio") ?? undefined);
   if (!desde || !hasta) throw new Error("Faltan las fechas del hire.");
   if (hasta <= desde) throw new Error("La fecha de fin tiene que ser posterior a la de inicio.");
   if (precioHire === null) throw new Error("Falta la tarifa diaria del hire.");
-
-  const { data: proy, error: eProy } = await supabase
-    .from("proyectos")
-    .select("id, buque, cliente_final, moneda, iva, zona_id, estructura_tarifaria")
-    .eq("id", proyectoId)
-    .single();
-  if (eProy || !proy) throw new Error("No se encontro el proyecto del statement.");
 
   const renglones: {
     concepto: string;
@@ -259,6 +244,29 @@ export async function crearHireStatement(formData: FormData) {
     });
   }
 
+  return { desde, hasta, renglones };
+}
+
+// Un hire statement nuevo: una salida del proyecto con sus renglones. El hire
+// siempre va; lo demas, solo si se lo tildo. Hereda del proyecto lo que la
+// salida de un time charter hereda siempre: buque, cliente, moneda, IVA, zona.
+export async function crearHireStatement(formData: FormData) {
+  const supabase = await createClient();
+
+  const proyectoId = str(formData, "proyecto_id");
+  if (!proyectoId) throw new Error("El statement necesita un proyecto.");
+  const nombre = str(formData, "nombre");
+  if (!nombre) throw new Error("El statement necesita un nombre.");
+
+  const { desde, hasta, renglones } = leerHireStatement(formData);
+
+  const { data: proy, error: eProy } = await supabase
+    .from("proyectos")
+    .select("id, buque, cliente_final, moneda, iva, zona_id, estructura_tarifaria")
+    .eq("id", proyectoId)
+    .single();
+  if (eProy || !proy) throw new Error("No se encontro el proyecto del statement.");
+
   const { data: op, error: eOp } = await supabase
     .from("operaciones")
     .insert({
@@ -295,6 +303,65 @@ export async function crearHireStatement(formData: FormData) {
   revalidatePath(`/proyectos/${proyectoId}`);
   // Al crearlo se abre el documento, listo para exportar.
   redirect(`/proyectos/${proyectoId}/operaciones/${op.id}/hire-statement`);
+}
+
+// Editar un hire statement ya creado: se cambia el nombre, las fechas y los
+// renglones. Los renglones se borran y se reinsertan (son pocos), y el valor
+// se recalcula de lo que la base suma, igual que al crear.
+export async function actualizarHireStatement(operacionId: string, formData: FormData) {
+  const supabase = await createClient();
+
+  const nombre = str(formData, "nombre");
+  if (!nombre) throw new Error("El statement necesita un nombre.");
+  const { desde, hasta, renglones } = leerHireStatement(formData);
+
+  const { data: previa, error: eLeer } = await supabase
+    .from("operaciones")
+    .select("proyecto_id, estado")
+    .eq("id", operacionId)
+    .single();
+  if (eLeer || !previa) throw new Error("No se encontro el statement.");
+
+  // Los renglones viejos se guardan antes de borrarlos, para devolverlos si
+  // la reinsercion falla: un statement sin renglones valdria cero.
+  const { data: viejos, error: eViejos } = await supabase
+    .from("operacion_renglones")
+    .select("concepto, detalle, desde, hasta, cantidad, unidad, precio_unitario, orden")
+    .eq("operacion_id", operacionId);
+  if (eViejos) throw new Error(eViejos.message);
+
+  const { error: eBorrar } = await supabase
+    .from("operacion_renglones")
+    .delete()
+    .eq("operacion_id", operacionId);
+  if (eBorrar) throw new Error(eBorrar.message);
+
+  const { error: eRen } = await supabase
+    .from("operacion_renglones")
+    .insert(renglones.map((r, i) => ({ ...r, operacion_id: operacionId, orden: i })));
+  if (eRen) {
+    if (viejos && viejos.length) {
+      await supabase.from("operacion_renglones").insert(viejos.map((v) => ({ ...v, operacion_id: operacionId })));
+    }
+    throw new Error(eRen.message);
+  }
+
+  const { error: eOp } = await supabase
+    .from("operaciones")
+    .update({
+      nombre,
+      fecha_inicio: desde,
+      fecha_fin: hasta,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", operacionId);
+  if (eOp) throw new Error(eOp.message);
+
+  await recalcularValorDeRenglones(supabase, operacionId);
+
+  revalidatePath("/proyectos");
+  revalidatePath(`/proyectos/${previa.proyecto_id}`);
+  redirect(`/proyectos/${previa.proyecto_id}/operaciones/${operacionId}/hire-statement`);
 }
 
 export async function borrarOperacion(id: string) {

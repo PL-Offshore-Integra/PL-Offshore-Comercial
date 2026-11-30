@@ -18,6 +18,16 @@ const num = (s: string) => (s.trim() === "" || !Number.isFinite(Number(s)) ? nul
 
 type Extra = { usa: boolean; cantidad: string; precio: string; detalle: string };
 
+// Lo que trae un statement ya creado, para editarlo.
+export type HireInicial = {
+  nombre: string;
+  desde: string;
+  hasta: string;
+  precio: string;
+  detalle: string;
+  extras: Record<string, Partial<Extra>>;
+};
+
 // Nuevo hire statement: el hire siempre va; lo demas se tilda, como en el
 // track record. Sin nada tildado, el statement es solo el hire.
 export default function HireStatementForm({
@@ -27,6 +37,9 @@ export default function HireStatementForm({
   iva,
   desdeSugerido,
   tarifaDiaria,
+  inicial,
+  etiqueta = "Crear statement",
+  volverA,
 }: {
   action: (formData: FormData) => void | Promise<void>;
   proyectoId: string;
@@ -34,13 +47,21 @@ export default function HireStatementForm({
   iva: string;
   desdeSugerido: string;
   tarifaDiaria: number | null;
+  inicial?: HireInicial;
+  etiqueta?: string;
+  volverA?: string;
 }) {
-  const [desde, setDesde] = useState(desdeSugerido);
-  const [hasta, setHasta] = useState("");
-  const [precio, setPrecio] = useState(tarifaDiaria !== null ? String(tarifaDiaria) : "");
+  const [desde, setDesde] = useState(inicial?.desde ?? desdeSugerido);
+  const [hasta, setHasta] = useState(inicial?.hasta ?? "");
+  const [precio, setPrecio] = useState(
+    inicial?.precio ?? (tarifaDiaria !== null ? String(tarifaDiaria) : "")
+  );
   const [extras, setExtras] = useState<Record<string, Extra>>(
     Object.fromEntries(
-      EXTRAS.map((e) => [e.concepto, { usa: false, cantidad: "", precio: "", detalle: "" }])
+      EXTRAS.map((e) => [
+        e.concepto,
+        { usa: false, cantidad: "", precio: "", detalle: "", ...(inicial?.extras[e.concepto] ?? {}) },
+      ])
     )
   );
   const cambiar = (c: string, parte: Partial<Extra>) =>
@@ -79,7 +100,7 @@ export default function HireStatementForm({
       <div className="form-grid">
         <div className="fg">
           <label>Nombre</label>
-          <input name="nombre" required placeholder="3er hire statement" />
+          <input name="nombre" required placeholder="3er hire statement" defaultValue={inicial?.nombre} />
         </div>
       </div>
 
@@ -128,7 +149,11 @@ export default function HireStatementForm({
         </div>
         <div className="fg">
           <label>Detalle</label>
-          <input name="hire_detalle" placeholder="Second period of hire (15 days)" />
+          <input
+            name="hire_detalle"
+            placeholder="Second period of hire (15 days)"
+            defaultValue={inicial?.detalle}
+          />
         </div>
         <div className="fg">
           <label>Dias</label>
@@ -217,8 +242,8 @@ export default function HireStatementForm({
       </div>
 
       <div style={{ display: "flex", gap: 8 }}>
-        <BotonGuardar>Crear statement</BotonGuardar>
-        <Link href={`/proyectos/${proyectoId}`} className="btn btn-ghost">
+        <BotonGuardar>{etiqueta}</BotonGuardar>
+        <Link href={volverA ?? `/proyectos/${proyectoId}`} className="btn btn-ghost">
           Cancelar
         </Link>
       </div>

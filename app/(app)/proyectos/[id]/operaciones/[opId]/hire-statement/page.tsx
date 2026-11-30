@@ -63,7 +63,15 @@ export default async function HireStatementDocumentoPage({
         <Link href={`/proyectos/${proyecto.id}`} className="btn btn-ghost btn-sm">
           Volver al proyecto
         </Link>
-        <ImprimirCalculo />
+        <div className="fila-acciones">
+          <Link
+            href={`/proyectos/${proyecto.id}/operaciones/${operacion.id}/hire-statement/editar`}
+            className="btn btn-ghost btn-sm"
+          >
+            Editar
+          </Link>
+          <ImprimirCalculo />
+        </div>
       </div>
 
       <div className="hoja-marco">

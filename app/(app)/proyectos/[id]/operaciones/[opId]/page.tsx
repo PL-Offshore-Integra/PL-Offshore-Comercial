@@ -122,6 +122,14 @@ export default async function OperacionPage({
               Calculo para el cliente
             </Link>
           )}
+          {esHire && (
+            <Link
+              href={`/proyectos/${proyecto.id}/operaciones/${operacion.id}/hire-statement/editar`}
+              className="btn btn-amarillo btn-sm"
+            >
+              Editar
+            </Link>
+          )}
           <form action={eliminar}>
             <button type="submit" className="btn btn-danger btn-sm">
               Eliminar
