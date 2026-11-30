@@ -74,9 +74,7 @@ const SECCIONES: Record<string, { grupo: string; titulo: string; sub: string }> 
     sub: "Cada lugar donde se trabaja, una vez, con sus coordenadas.",
   },
   // Broker es una linea de negocio y no un maestro: PL cobra comision por
-  // colocar tonelaje de otros. Por eso son dos mitades en la misma seccion
-  // —el tonelaje que se ofrece y la lista a la que se le ofrece— y no dos
-  // renglones sueltos del menu.
+  // colocar tonelaje de otros.
   "/broker": {
     grupo: "Comercial",
     titulo: "Broker PL",
@@ -86,16 +84,6 @@ const SECCIONES: Record<string, { grupo: string; titulo: string; sub: string }> 
     grupo: "Comercial",
     titulo: "Broker PL · Resultado",
     sub: "El brokeraje devengado mes a mes y lo que se le debe a cada socio.",
-  },
-  "/broker/tonelaje": {
-    grupo: "Comercial",
-    titulo: "Broker PL · Tonelaje",
-    sub: "La flota propia, lo que PL brokereo, y que hay en el mercado para ofrecer.",
-  },
-  "/broker/contactos": {
-    grupo: "Comercial",
-    titulo: "Broker PL · Mailing list",
-    sub: "Armadores, brokers y operadores a los que se les ofrece tonelaje.",
   },
   "/calendario": {
     grupo: "Eventos",
@@ -135,6 +123,13 @@ function seccionFor(pathname: string) {
       grupo: "Comercial",
       titulo: "Nuevo hire statement",
       sub: "El hire y, si va, lo demas que se le cobra al cliente.",
+    };
+  }
+  if (pathname.endsWith("/hire-statement/editar")) {
+    return {
+      grupo: "Comercial",
+      titulo: "Editar hire statement",
+      sub: "Nombre, fechas y renglones del statement ya creado.",
     };
   }
   if (pathname.endsWith("/hire-statement")) {
@@ -200,26 +195,6 @@ function seccionFor(pathname: string) {
   }
   if (pathname.startsWith("/zonas/")) {
     return { grupo: "Maestros", titulo: "Zona", sub: "" };
-  }
-  if (pathname === "/broker/tonelaje/nuevo") {
-    return {
-      grupo: "Comercial",
-      titulo: "Nuevo buque",
-      sub: "Una ficha del maestro. Se puede cargar incompleta: lo que el papel no diga queda vacio.",
-    };
-  }
-  if (pathname.startsWith("/broker/tonelaje/")) {
-    return { grupo: "Comercial", titulo: "Buque", sub: "" };
-  }
-  if (pathname === "/broker/contactos/nuevo") {
-    return {
-      grupo: "Comercial",
-      titulo: "Nuevo contacto",
-      sub: "Alguien mas para la lista. El mail es lo unico que hace falta.",
-    };
-  }
-  if (pathname.startsWith("/broker/contactos/")) {
-    return { grupo: "Comercial", titulo: "Contacto", sub: "" };
   }
   if (pathname === "/oportunidades/nueva") {
     return {
@@ -405,20 +380,6 @@ export default function Shell({
                 <div className="pagehead-actions">
                   <Link href="/zonas/nueva" className="btn btn-amarillo">
                     Nueva zona
-                  </Link>
-                </div>
-              )}
-              {pathname === "/broker/tonelaje" && (
-                <div className="pagehead-actions">
-                  <Link href="/broker/tonelaje/nuevo" className="btn btn-amarillo">
-                    Nuevo buque
-                  </Link>
-                </div>
-              )}
-              {pathname === "/broker/contactos" && (
-                <div className="pagehead-actions">
-                  <Link href="/broker/contactos/nuevo" className="btn btn-amarillo">
-                    Nuevo contacto
                   </Link>
                 </div>
               )}

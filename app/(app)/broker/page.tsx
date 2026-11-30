@@ -106,7 +106,7 @@ export default async function BrokerDashboardPage() {
       {proyectos.length === 0 ? (
         <div className="empty-state">Todavia no hay proyectos de broker con reparto cargado.</div>
       ) : (
-        <BrokerTablero proyectos={proyectos} />
+        <BrokerTablero proyectos={proyectos} hoy={hoy} />
       )}
     </div>
   );
