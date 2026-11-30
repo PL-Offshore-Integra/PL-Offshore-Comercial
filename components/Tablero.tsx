@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import GraficoCobranza from "@/components/GraficoCobranza";
+import ParaHoy from "@/components/ParaHoy";
 import {
   cobranzaPorBuque,
   diasAlCobro,
@@ -12,6 +13,8 @@ import {
   type EstadoDeCobranza,
 } from "@/lib/facturas";
 import { fechaConHoraSiTiene, fechaLegible } from "@/lib/fechas";
+import type { ParaHoy as DatosParaHoy } from "@/lib/paraHoy";
+import type { ProyectoBroker } from "@/lib/alertaBroker";
 import {
   CONTRATACIONES,
   estadoDeFactura,
@@ -78,6 +81,7 @@ export default function Tablero({
   salidas,
   hoy,
   paraHoy,
+  proyectosBroker,
 }: {
   oportunidades: Oportunidad[];
   proyectos: ProyectoConOperaciones[];
@@ -89,7 +93,8 @@ export default function Tablero({
   hoy: string;
   // Lo vencido y lo que falta facturar. Va justo debajo del grafico de estado
   // de cuenta: primero se ve el panorama, despues lo que hay que hacer.
-  paraHoy?: ReactNode;
+  paraHoy: DatosParaHoy;
+  proyectosBroker: ProyectoBroker[];
 }) {
   const [anio, setAnio] = useState("todos");
   const [mes, setMes] = useState("todos");
@@ -447,7 +452,9 @@ export default function Tablero({
 
       {/* Con un color elegido se esta mirando el detalle: las filas tienen que
           quedar pegadas al grafico, sin el bloque de en medio. */}
-      {estado === null && paraHoy}
+      {estado === null && (
+        <ParaHoy datos={paraHoy} proyectosBroker={proyectosBroker} hoy={hoy} alElegir={setEstado} />
+      )}
 
       {/* ── OPORTUNIDADES ── */}
       {estado === null && (

@@ -1,7 +1,10 @@
+"use client";
+
 import Link from "next/link";
 import AlertasBroker from "@/components/AlertasBroker";
 import { alertasDeBroker, type ProyectoBroker } from "@/lib/alertaBroker";
 import { fechaLegible } from "@/lib/fechas";
+import type { EstadoDeCobranza } from "@/lib/facturas";
 import { sumarPorMoneda, type ParaHoy as Datos } from "@/lib/paraHoy";
 import { netoDeFactura, type Moneda } from "@/lib/types";
 
@@ -22,10 +25,13 @@ export default function ParaHoy({
   datos,
   proyectosBroker,
   hoy,
+  alElegir,
 }: {
   datos: Datos;
   proyectosBroker: ProyectoBroker[];
   hoy: string;
+  // Tocar el titulo de una lista filtra el tablero por ese estado.
+  alElegir: (estado: EstadoDeCobranza) => void;
 }) {
   const { vencidas, paraFacturar, enCurso, esperando } = datos;
   const alertasBroker = alertasDeBroker(proyectosBroker, hoy);
@@ -40,12 +46,13 @@ export default function ParaHoy({
 
       {vencidas.length > 0 && (
         <>
-          <div className="form-section">
+          <button type="button" className="form-section titulo-tocable" onClick={() => alElegir("vencido")}>
             Vencidas · {vencidas.length}{" "}
             <span className="text-muted">
               · {montos(sumarPorMoneda(vencidas, (v) => netoDeFactura(v.factura), (v) => v.factura.moneda))}
             </span>
-          </div>
+            <span className="ver-detalle">Ver en el tablero</span>
+          </button>
           <div className="table-wrap">
             <table className="tabla-lista">
               <thead>
@@ -85,7 +92,7 @@ export default function ParaHoy({
 
       {paraFacturar.length > 0 && (
         <>
-          <div className="form-section">
+          <button type="button" className="form-section titulo-tocable" onClick={() => alElegir("sin_facturar")}>
             Falta facturar · {paraFacturar.length}{" "}
             <span className="text-muted">
               ·{" "}
@@ -93,7 +100,8 @@ export default function ParaHoy({
                 sumarPorMoneda(paraFacturar, (p) => p.pendiente.pendiente, (p) => p.pendiente.salida.moneda)
               )}
             </span>
-          </div>
+            <span className="ver-detalle">Ver en el tablero</span>
+          </button>
           <div className="table-wrap">
             <table className="tabla-lista">
               <thead>
@@ -139,7 +147,10 @@ export default function ParaHoy({
 
       {alertasBroker.length > 0 && (
         <>
-          <div className="form-section">Broker · falta facturar el proximo periodo · {alertasBroker.length}</div>
+          <Link href="/broker" className="form-section titulo-tocable">
+            Broker · falta facturar el proximo periodo · {alertasBroker.length}
+            <span className="ver-detalle">Ir a Broker</span>
+          </Link>
           <AlertasBroker proyectos={proyectosBroker} hoy={hoy} conBoton />
         </>
       )}

@@ -894,3 +894,9 @@ a.barra-nombre{text-decoration:none}
 a.barra-nombre:hover{color:var(--navy);text-decoration:underline}
 .fila-unidad-link{color:inherit;text-decoration:none}
 .fila-unidad-link:hover{text-decoration:underline}
+
+/* Titulo de seccion que se puede tocar (Para hoy): filtra el tablero. */
+.titulo-tocable{display:flex;align-items:baseline;gap:6px;width:100%;background:none;border-top:0;border-left:0;border-right:0;cursor:pointer;text-align:left;text-decoration:none}
+.titulo-tocable:hover{color:var(--text,inherit)}
+.titulo-tocable .ver-detalle{margin-left:auto;font-weight:500;letter-spacing:.08em;color:var(--muted)}
+.titulo-tocable:hover .ver-detalle{text-decoration:underline}

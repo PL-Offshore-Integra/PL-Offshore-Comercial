@@ -1,4 +1,3 @@
-import ParaHoy from "@/components/ParaHoy";
 import Tablero from "@/components/Tablero";
 import { leerProyectosBroker } from "@/lib/alertaBrokerDatos";
 import { hoyEnArgentina } from "@/lib/fechas";
@@ -60,7 +59,8 @@ export default async function DashboardPage() {
         facturas={(fact ?? []) as FacturaListada[]}
         salidas={(sal ?? []) as Operacion[]}
         hoy={hoy}
-        paraHoy={<ParaHoy datos={paraHoy} proyectosBroker={proyectosBroker} hoy={hoy} />}
+        paraHoy={paraHoy}
+        proyectosBroker={proyectosBroker}
       />
     </div>
   );
