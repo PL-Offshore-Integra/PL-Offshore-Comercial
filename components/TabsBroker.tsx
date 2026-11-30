@@ -10,8 +10,8 @@ import { usePathname } from "next/navigation";
 // El menu de la izquierda tiene una sola entrada, Broker PL, asi que la
 // division interna se resuelve aca y no sumando dos renglones al menu.
 const PESTANAS = [
-  { href: "/broker/tonelaje", label: "Tonelaje" },
-  { href: "/broker/contactos", label: "Mailing list" },
+  { href: "/broker", label: "Dashboard" },
+  { href: "/broker/resultado", label: "Resultado" },
 ];
 
 export default function TabsBroker() {
@@ -23,7 +23,7 @@ export default function TabsBroker() {
     // con los mismos botones: no suma lenguaje visual nuevo.
     <div className="mb16" style={{ display: "flex", gap: 6 }}>
       {PESTANAS.map((p) => {
-        const activa = pathname.startsWith(p.href);
+        const activa = p.href === "/broker" ? pathname === "/broker" : pathname.startsWith(p.href);
         return (
           <Link
             key={p.href}

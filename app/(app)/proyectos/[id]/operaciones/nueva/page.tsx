@@ -30,6 +30,21 @@ export default async function NuevaOperacionPage({
     .order("orden", { ascending: true });
   const tarifas = (tar ?? []) as ProyectoTarifa[];
 
+  // El viaje anterior del proyecto. En Service Management la mob/demob
+  // depende de si este viaje continua al anterior (ver OperacionForm).
+  const { data: previa } =
+    proyecto.estructura_tarifaria === "dia_garantizado"
+      ? await supabase
+          .from("operaciones")
+          .select("buque_madre, cliente_final, fecha_fin")
+          .eq("proyecto_id", id)
+          .neq("estado", "cancelada")
+          .not("fecha_fin", "is", null)
+          .order("fecha_fin", { ascending: false })
+          .limit(1)
+          .maybeSingle()
+      : { data: null };
+
   const anio = new Date().getFullYear();
   const { data: contador } = await supabase
     .from("operacion_contador")
@@ -57,6 +72,7 @@ export default async function NuevaOperacionPage({
         tarifas={tarifas}
         nroQueSigue={nroQueSigue}
         zonas={zonas}
+        previa={previa}
       />
     </div>
   );

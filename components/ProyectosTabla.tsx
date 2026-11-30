@@ -185,9 +185,36 @@ export default function ProyectosTabla({
           )}
         </td>
         <td style={{ textAlign: "right" }}>
-          <Link href={`/proyectos/${p.id}`} className="btn btn-ghost btn-sm">
-            Abrir
-          </Link>
+          {/* El hire statement se arma desde aca, sin abrir el proyecto y
+              bajar hasta las salidas. Solo en time charter, que es donde
+              existe. Los dos botones se apilan si no entran en una linea,
+              para que la tabla no gane un scroll horizontal. */}
+          <div
+            style={{ display: "flex", gap: 6, justifyContent: "flex-end", flexWrap: "wrap" }}
+          >
+            {p.estructura_tarifaria === "time_charter" && (
+              <Link
+                href={`/proyectos/${p.id}/hire-statement/nuevo`}
+                className="btn btn-amarillo btn-sm"
+              >
+                Hire statement
+              </Link>
+            )}
+            {/* En dia garantizado (Service Management) el documento que se le
+                manda al cliente es el calculo del viaje: se llega por la hoja
+                de una salida nueva, que lo calcula en vivo. */}
+            {p.estructura_tarifaria === "dia_garantizado" && (
+              <Link
+                href={`/proyectos/${p.id}/operaciones/nueva`}
+                className="btn btn-amarillo btn-sm"
+              >
+                Nuevo viaje
+              </Link>
+            )}
+            <Link href={`/proyectos/${p.id}`} className="btn btn-ghost btn-sm">
+              Abrir
+            </Link>
+          </div>
         </td>
       </tr>
     );

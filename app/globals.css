@@ -865,3 +865,32 @@ html[data-privado="1"] .cifra:focus-within{filter:none;user-select:auto}
   .gantt-barra{color:#000!important;border:1px solid #000}
   .gantt-barra.es-firme{background:#d8dee4}
 }
+
+/* ── FACTURACION POR BUQUE Y MES ──────────────────────────────────────── */
+/* La grilla que reemplaza a las hojas por buque de la planilla: una fila por
+   mes y cinco columnas de plata. Los numeros van a la derecha —es lo unico
+   que permite comparar dos meses de un vistazo— y el total se separa con la
+   misma regla navy de 2px que usa la tabla del calculo, no con un fondo: el
+   design system no pinta filas. */
+.tabla-meses th:not(:first-child),.tabla-meses td:not(:first-child){text-align:right}
+.tabla-meses tfoot .fila-total td{border-top:2px solid var(--navy);border-bottom:none;color:var(--navy)}
+/* El conmutador de criterio son <button>, no enlaces: hay que apagarles el
+   fondo y el borde que les pone el navegador, o la pestana se ve como una
+   caja gris. */
+.tabs-row .tab{background:none;border:0;border-bottom:2px solid transparent;font-family:var(--sans)}
+.tabs-row .tab.active{border-bottom-color:var(--action)}
+
+/* Las sugerencias de la zona tipeable: aparecen debajo del campo mientras se escribe. */
+.zona-opciones{position:absolute;top:100%;left:0;right:0;z-index:20;margin:2px 0 0;padding:0;list-style:none;background:var(--surface);border:1px solid var(--navy);border-radius:var(--r);max-height:260px;overflow-y:auto}
+.zona-opciones li{display:flex;justify-content:space-between;gap:12px;padding:8px 10px;font-size:14px;cursor:pointer}
+.zona-opciones li .text-muted{font-size:12px}
+.zona-opciones li.activa{background:var(--surface2)}
+.zona-opciones li.zona-crear{color:var(--action);border-top:1px solid var(--border);justify-content:flex-start}
+
+/* Barras que se pueden tocar en Facturacion: llevan al listado de la unidad. */
+a.barra-seg{text-decoration:none;cursor:pointer;transition:var(--tr)}
+a.barra-seg:hover{filter:brightness(1.08)}
+a.barra-nombre{text-decoration:none}
+a.barra-nombre:hover{color:var(--navy);text-decoration:underline}
+.fila-unidad-link{color:inherit;text-decoration:none}
+.fila-unidad-link:hover{text-decoration:underline}

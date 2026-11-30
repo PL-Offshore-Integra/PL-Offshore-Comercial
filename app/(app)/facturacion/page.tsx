@@ -1,10 +1,15 @@
 import Link from "next/link";
+import FiltrosFacturacion from "@/components/FiltrosFacturacion";
+import GraficoCobranza from "@/components/GraficoCobranza";
 import {
   diasAlCobro,
   esperaParaFacturar,
+  facturacionPorUnidad,
   pendienteDeFacturar,
   totalesDeCobranza,
+  type BarraDeCobranza,
   type EsperaParaFacturar,
+  type UnidadDeNegocio,
 } from "@/lib/facturas";
 import { fechaLegible, hoyEnArgentina } from "@/lib/fechas";
 import { createClient } from "@/lib/supabase/server";
@@ -39,7 +44,12 @@ const plataExacta = (moneda: Moneda | string, valor: number) =>
 // planilla era una formula que preguntaba si la columna "Cobrado" decia USD o
 // ARS mientras ahi estaba escrito "Si", asi que informaba 0% cobrado con
 // 451.400 USD ya cobrados.
-export default async function FacturacionPage() {
+export default async function FacturacionPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string; cliente?: string; buque?: string; contratacion?: string }>;
+}) {
+  const filtros = await searchParams;
   const supabase = await createClient();
   const hoy = hoyEnArgentina();
 
@@ -57,27 +67,96 @@ export default async function FacturacionPage() {
       .order("fecha_fin", { ascending: false, nullsFirst: false }),
     // El cliente de cada salida sale de su proyecto, y los dias de espera del
     // maestro de clientes (0032).
-    supabase.from("proyectos").select("id, compania, cliente_empresa_id"),
+    supabase
+      .from("proyectos")
+      .select("id, nro_proyecto, nombre, compania, cliente_empresa_id, buque, estructura_tarifaria"),
     supabase.from("cliente_empresas").select("id, nombre, dias_para_facturar"),
   ]);
 
-  const facturas = (data ?? []) as FacturaListada[];
-  const operaciones = (sal ?? []) as Operacion[];
+  const todasLasFacturas = (data ?? []) as FacturaListada[];
+  const todasLasOperaciones = (sal ?? []) as Operacion[];
 
-  // Lo que falta facturar es valor menos facturado, salida por salida, y no
-  // "las salidas sin factura": un charter largo se factura por mes, asi que
-  // una salida puede tener facturas y faltarle plata igual. La Atlantic Dama
-  // con HOC tiene dos facturas emitidas y le faltan 247.140.
-  const pendientesDeFacturar = pendienteDeFacturar(operaciones, facturas);
-
-  const proyectoPorId = new Map(
-    ((proy ?? []) as { id: string; compania: string | null; cliente_empresa_id: string | null }[])
-      .map((p) => [p.id, p])
-  );
+  const proyectos = (proy ?? []) as {
+    id: string;
+    nro_proyecto: string | null;
+    nombre: string;
+    compania: string | null;
+    cliente_empresa_id: string | null;
+    buque: string | null;
+    estructura_tarifaria: string | null;
+  }[];
+  const proyectoPorId = new Map(proyectos.map((p) => [p.id, p]));
   const empresaPorId = new Map(
     ((emp ?? []) as { id: string; nombre: string; dias_para_facturar: number | null }[])
       .map((e) => [e.id, e])
   );
+
+  // LOS FILTROS
+  //
+  // Vienen en la URL (ver FiltrosFacturacion) y se aplican ANTES de calcular
+  // nada: el grafico, el resumen por unidad, las listas y lo que falta
+  // facturar salen todos de lo filtrado, asi no se contradicen entre si.
+  const texto = (filtros.q ?? "").trim().toLowerCase();
+  const fCliente = filtros.cliente ?? "";
+  const fBuque = filtros.buque ?? "";
+  const fContratacion = filtros.contratacion ?? "";
+  const hayFiltros = Boolean(texto || fCliente || fBuque || fContratacion);
+
+  const clienteDe = (proyectoId: string) => proyectoPorId.get(proyectoId)?.compania ?? null;
+  const contratacionDe = (proyectoId: string) =>
+    proyectoPorId.get(proyectoId)?.estructura_tarifaria ?? null;
+
+  const clientesDisponibles = [
+    ...new Set(proyectos.map((p) => p.compania).filter((c): c is string => Boolean(c))),
+  ].sort((a, b) => a.localeCompare(b, "es"));
+  const buquesDisponibles = [
+    ...new Set(proyectos.map((p) => p.buque).filter((b): b is string => Boolean(b))),
+  ].sort((a, b) => a.localeCompare(b, "es"));
+
+  const buscaEn = (partes: (string | null | undefined)[]) =>
+    !texto ||
+    partes
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase()
+      .includes(texto);
+
+  const facturas = todasLasFacturas.filter(
+    (f) =>
+      (!fCliente || f.compania === fCliente) &&
+      (!fBuque || f.buque === fBuque) &&
+      (!fContratacion || contratacionDe(f.proyecto_id) === fContratacion) &&
+      buscaEn([
+        f.nro_factura,
+        f.nro_proyecto,
+        f.proyecto,
+        f.compania,
+        f.cliente_final,
+        f.buque,
+        f.nro_operacion,
+        f.salida,
+      ])
+  );
+  const operaciones = todasLasOperaciones.filter(
+    (o) =>
+      (!fCliente || clienteDe(o.proyecto_id) === fCliente) &&
+      (!fBuque || o.buque === fBuque) &&
+      (!fContratacion || contratacionDe(o.proyecto_id) === fContratacion) &&
+      buscaEn([o.nro_operacion, o.nombre, o.buque, o.cliente_final, clienteDe(o.proyecto_id)])
+  );
+  const proyectosVisibles = proyectos.filter(
+    (p) =>
+      (!fCliente || p.compania === fCliente) &&
+      (!fBuque || p.buque === fBuque) &&
+      (!fContratacion || p.estructura_tarifaria === fContratacion)
+  );
+
+  // Lo que falta facturar es valor menos facturado, salida por salida, y no
+  // "las salidas sin factura": un charter largo se factura por mes, asi que
+  // una salida puede tener facturas y faltarle plata igual. Se le pasan TODAS
+  // las facturas y no las filtradas: si el buscador escondiera la factura de
+  // una salida, esa salida pareceria no haberse facturado nunca.
+  const pendientesDeFacturar = pendienteDeFacturar(operaciones, todasLasFacturas);
 
   const empresaDe = (o: Operacion) => {
     const p = proyectoPorId.get(o.proyecto_id);
@@ -110,6 +189,75 @@ export default async function FacturacionPage() {
 
   const totales = totalesDeCobranza(facturas, hoy);
 
+  // La unidad de negocio de un proyecto: el buque, salvo que sea brokeraje.
+  // El brokeraje no tiene buque propio —el MMA Majestic no es nuestro— y lo
+  // que se factura ahi es la intermediacion, asi que va en su propia linea.
+  const unidadDe = (proyectoId: string) => {
+    const p = proyectoPorId.get(proyectoId);
+    if (!p) return "Sin proyecto";
+    // Cada proyecto de brokeraje es su propia unidad: aunque el cliente sea el
+    // mismo, el MMA Majestic y el Hulk II son contratos distintos.
+    if (p.estructura_tarifaria === "broker") return p.nombre;
+    return p.buque ?? "Sin buque";
+  };
+
+  // Los proyectos de brokeraje, por el nombre de su unidad: sirve para llevar
+  // el link de la unidad al listado de ese proyecto (el buscador entiende el
+  // nro de proyecto) y no al de todo el brokeraje.
+  const nroDeProyectoBroker = new Map(
+    proyectos
+      .filter((p) => p.estructura_tarifaria === "broker" && p.nro_proyecto)
+      .map((p) => [p.nombre, p.nro_proyecto as string])
+  );
+
+  // Hasta donde se facturo, por unidad: el periodo mas lejano de sus facturas.
+  // Es el seguimiento de los contratos que se facturan por periodo.
+  const facturadoHastaDe = new Map<string, string>();
+  for (const f of facturas) {
+    if (!f.periodo_hasta) continue;
+    const u = unidadDe(f.proyecto_id);
+    const actual = facturadoHastaDe.get(u);
+    if (!actual || f.periodo_hasta > actual) facturadoHastaDe.set(u, f.periodo_hasta);
+  }
+
+  // A donde lleva tocar una unidad: Facturacion filtrada por ella y bajada al
+  // listado (o a lo que falta facturar). El total no filtra nada. Broker no es
+  // un buque sino un tipo de contratacion.
+  const hrefDeUnidad = (unidad: string, esTotal: boolean, ancla: string) => {
+    if (esTotal) return `/facturacion#${ancla}`;
+    const nroBroker = nroDeProyectoBroker.get(unidad);
+    if (nroBroker) return `/facturacion?q=${encodeURIComponent(nroBroker)}#${ancla}`;
+    return `/facturacion?buque=${encodeURIComponent(unidad)}#${ancla}`;
+  };
+
+  const unidades = [...new Set(facturas.map((f) => f.moneda))].map((moneda) => ({
+    moneda,
+    ...facturacionPorUnidad(
+      facturas,
+      pendientesDeFacturar.map((p) => ({
+        proyecto_id: p.salida.proyecto_id,
+        moneda: p.salida.moneda,
+        pendiente: p.pendiente,
+      })),
+      operaciones,
+      unidadDe,
+      hoy,
+      moneda,
+      proyectosVisibles.map((p) => unidadDe(p.id))
+    ),
+  })).map((g) => ({
+    ...g,
+    t: totales.find((x) => x.moneda === g.moneda),
+    // La misma barra apilada del tablero, pero por unidad de negocio: los
+    // cuatro estados de la plata en una sola linea por unidad, todas a la
+    // misma escala. Es lo que permite ver de un vistazo cuanto pesa cada
+    // negocio y en que estado esta su plata, sin leer ocho columnas.
+    barras: [
+      ...(g.unidades.length > 1 ? [barraDe(g.total)] : []),
+      ...g.unidades.map(barraDe),
+    ],
+  }));
+
   // Agrupadas por estado, en el orden en que importan: lo vencido primero.
   const orden = ["vencida", "en_plazo", "sin_vencimiento", "cobrada"] as const;
   const grupos = orden
@@ -129,56 +277,117 @@ export default async function FacturacionPage() {
         </div>
       )}
 
-      {totales.map((t) => (
-        <div key={t.moneda} className="card">
+      {todasLasFacturas.length > 0 && (
+        <FiltrosFacturacion
+          clientes={clientesDisponibles}
+          buques={buquesDisponibles}
+          cuantas={facturas.length}
+          deCuantas={todasLasFacturas.length}
+        />
+      )}
+
+      {/* LO PRIMERO: cuanto facturo cada negocio. Es la pregunta con la que
+          se entra a esta pantalla, y antes habia que sumarla a mano entre
+          las tablas de abajo. */}
+      {unidades.map(({ moneda, unidades: filas, total, barras, t }) => (
+        <div key={`unidades-${moneda}`} className="card">
           <div className="card-title">
-            <span>
-              Cobranza en {t.moneda} · {t.facturas}{" "}
-              {t.facturas === 1 ? "factura" : "facturas"}
-            </span>
+            <span>Facturacion por unidad de negocio</span>
             <span className="text-muted">
-              {(t.porcentajeCobrado * 100).toFixed(1)}% cobrado
-              {t.promedioDiasAlCobro !== null && (
+              {total.facturas} {total.facturas === 1 ? "factura" : "facturas"} en{" "}
+              {moneda} · {(total.porcentajeCobrado * 100).toFixed(1)}% cobrado
+              {t?.promedioDiasAlCobro != null && (
                 <> · {t.promedioDiasAlCobro} dias promedio al cobro</>
               )}
             </span>
           </div>
-          <div className="stats">
-            <div className="stat">
-              <div className="stat-label">Facturado</div>
-              <div className="stat-value">{plata(t.moneda, t.facturado)}</div>
-              {t.comisiones > 0 && (
-                <span className="hint">
-                  Neto de comisiones:{" "}
-                  <span className="cifra">{plata(t.moneda, t.neto)}</span>
-                </span>
+          <GraficoCobranza
+            barras={barras}
+            moneda={moneda as Moneda}
+            totalesPorEstado={barraDe(total).partes}
+            enlaces={Object.fromEntries(
+              barras.map((b) => [
+                b.nombre,
+                {
+                  facturado: hrefDeUnidad(b.nombre, b.nombre === total.unidad, "facturas"),
+                  pendiente: hrefDeUnidad(b.nombre, b.nombre === total.unidad, "pendientes"),
+                },
+              ])
+            )}
+          />
+
+          <div className="table-wrap mt16">
+            <table className="tabla-lista tabla-meses">
+              <thead>
+                <tr>
+                  <th>Unidad de negocio</th>
+                  <th>Salidas</th>
+                  <th>Facturado</th>
+                  <th>Cobrado</th>
+                  <th>% cobrado</th>
+                  <th>Pendiente de cobro</th>
+                  <th>Vencido</th>
+                  <th>Sin facturar</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filas.map((u) => (
+                  <FilaDeUnidad
+                    key={u.unidad}
+                    u={u}
+                    moneda={moneda}
+                    href={hrefDeUnidad(u.unidad, false, "facturas")}
+                    facturadoHasta={facturadoHastaDe.get(u.unidad)}
+                  />
+                ))}
+              </tbody>
+              {filas.length > 1 && (
+                <tfoot>
+                  <tr className="fila-total">
+                    <FilaDeUnidad
+                      u={total}
+                      moneda={moneda}
+                      celdas
+                      href={hrefDeUnidad(total.unidad, true, "facturas")}
+                    />
+                  </tr>
+                </tfoot>
               )}
-            </div>
-            <div className="stat">
-              <div className="stat-label">Cobrado</div>
-              <div className="stat-value">{plata(t.moneda, t.cobrado)}</div>
-              <span className="hint">
-                <span className="cifra">{plata(t.moneda, t.cobradoEnUSD)}</span>{" "}
-                en dolares ·{" "}
-                <span className="cifra">{plata(t.moneda, t.cobradoEnARS)}</span>{" "}
-                en pesos
-              </span>
-            </div>
-            <div className="stat">
-              <div className="stat-label">Pendiente de cobro</div>
-              <div className="stat-value">{plata(t.moneda, t.enPlazo)}</div>
-              <span className="hint">Emitido y en plazo</span>
-            </div>
-            <div className="stat">
-              <div className="stat-label">Vencido</div>
-              <div className="stat-value">{plata(t.moneda, t.vencido)}</div>
-              <span className="hint">Pasado de la fecha y sin cobrar</span>
-            </div>
+            </table>
           </div>
+          <span className="hint">
+            Todas las barras estan en la misma escala, asi que se comparan
+            entre si. Cobrado, en plazo y vencido salen de las facturas;
+            &quot;sin facturar&quot; es lo que falta facturar de las salidas
+            ya cargadas.
+            {t && t.comisiones > 0 && (
+              <>
+                {" "}
+                Los importes son netos: se facturaron{" "}
+                <span className="cifra">{plata(moneda, t.facturado)}</span> y la
+                comision se llevo{" "}
+                <span className="cifra">{plata(moneda, t.comisiones)}</span>.
+              </>
+            )}
+            {t && t.cobrado > 0 && (
+              <>
+                {" "}
+                De lo cobrado entraron{" "}
+                <span className="cifra">{plata(moneda, t.cobradoEnUSD)}</span> en
+                dolares y{" "}
+                <span className="cifra">{plata(moneda, t.cobradoEnARS)}</span> en
+                pesos.
+              </>
+            )}
+          </span>
         </div>
       ))}
 
-      {!error && facturas.length === 0 && (
+      {!error && hayFiltros && facturas.length === 0 && todasLasFacturas.length > 0 && (
+        <div className="empty-state">Ninguna factura coincide con estos filtros.</div>
+      )}
+
+      {!error && todasLasFacturas.length === 0 && (
         <div className="empty-state">
           Todavia no hay facturas cargadas. Se cargan desde la ficha de un
           proyecto, con <strong>Nueva factura</strong>, o{" "}
@@ -189,6 +398,9 @@ export default async function FacturacionPage() {
         </div>
       )}
 
+      {/* A donde llegan las barras y la tabla de unidades: todo lo facturado,
+          ya filtrado por la unidad que se toco. */}
+      <div id="facturas" style={{ scrollMarginTop: 16 }} />
       {grupos.map((grupo) => (
         <div key={grupo.id} className="card">
           <div className="card-title">
@@ -283,6 +495,7 @@ export default async function FacturacionPage() {
       {/* Lo que falta facturar, partido en dos por la espera de los 90 dias:
           lo que ya se puede consultar y lo que todavia no. Mezclado esconde
           justo lo que hay que hacer hoy (0032). */}
+      <div id="pendientes" style={{ scrollMarginTop: 16 }} />
       {listasParaConsultar.length > 0 && (
         <div className="card">
           <div className="card-title">
@@ -420,4 +633,83 @@ function TablaDePendientes({
       </table>
     </div>
   );
+}
+
+// Una linea del resumen por unidad de negocio. Se usa para cada unidad y para
+// el total, que es la misma fila con la regla navy encima: `celdas` dice que
+// el <tr> ya lo pone quien llama, porque el total vive en el <tfoot>.
+function FilaDeUnidad({
+  u,
+  moneda,
+  celdas = false,
+  href,
+  facturadoHasta,
+}: {
+  u: UnidadDeNegocio;
+  moneda: Moneda;
+  celdas?: boolean;
+  // A donde lleva el nombre: el listado de lo facturado de esa unidad.
+  href: string;
+  // Hasta que fecha se facturo, para lo que se factura por periodo.
+  facturadoHasta?: string;
+}) {
+  const cero = (v: number, nodo: React.ReactNode) =>
+    v === 0 ? <span className="text-muted">—</span> : nodo;
+
+  const contenido = (
+    <>
+      <td>
+        <Link href={href} className="fila-unidad-link">
+          <strong>{u.unidad}</strong>
+        </Link>
+        {facturadoHasta && (
+          <div className="text-muted cel-sub">
+            Facturado hasta <span className="text-mono">{fechaLegible(facturadoHasta)}</span>
+          </div>
+        )}
+      </td>
+      <td className="text-mono">{u.salidas || <span className="text-muted">—</span>}</td>
+      <td className="text-mono cel-valor">
+        <strong>{cero(u.facturado, plata(moneda, u.facturado))}</strong>
+        {u.facturas > 0 && (
+          <div className="text-muted cel-sub">
+            {u.facturas} {u.facturas === 1 ? "factura" : "facturas"}
+          </div>
+        )}
+      </td>
+      <td className="text-mono cel-valor">{cero(u.cobrado, plata(moneda, u.cobrado))}</td>
+      <td className="text-mono">
+        {u.facturado > 0 ? (
+          `${(u.porcentajeCobrado * 100).toFixed(0)}%`
+        ) : (
+          <span className="text-muted">—</span>
+        )}
+      </td>
+      <td className="text-mono cel-valor">{cero(u.enPlazo, plata(moneda, u.enPlazo))}</td>
+      <td className="text-mono cel-valor">{cero(u.vencido, plata(moneda, u.vencido))}</td>
+      <td className="text-mono cel-valor">
+        {cero(u.sinFacturar, plata(moneda, u.sinFacturar))}
+      </td>
+    </>
+  );
+
+  return celdas ? contenido : <tr>{contenido}</tr>;
+}
+
+// Una unidad de negocio dibujada como barra apilada: los mismos cuatro
+// estados del tablero, en el orden de ESTADOS_DE_COBRANZA, que no es
+// decorativo —verde y rojo nunca quedan pegados, que es el par que no se
+// distingue en deuteranopia—.
+function barraDe(u: UnidadDeNegocio): BarraDeCobranza {
+  const partes = [
+    { estado: "cobrado" as const, monto: u.cobrado },
+    { estado: "en_plazo" as const, monto: u.enPlazo },
+    { estado: "sin_facturar" as const, monto: u.sinFacturar },
+    { estado: "vencido" as const, monto: u.vencido },
+  ];
+  return {
+    nombre: u.unidad,
+    total: partes.reduce((a, p) => a + p.monto, 0),
+    partes,
+  };
 }

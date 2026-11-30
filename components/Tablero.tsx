@@ -417,7 +417,21 @@ export default function Tablero({
             moneda={g.moneda}
             totalesPorEstado={g.totalesPorEstado}
             elegido={estado}
-            alElegir={(e) => setEstado(estado === e ? null : e)}
+            // Tocar el color de UNA barra filtra por ese buque y ese estado
+            // a la vez: el Atlantic Dama sin facturar muestra solo lo del
+            // Dama. Tocar el color de la leyenda (sin barra) filtra solo por
+            // estado. Tocar de nuevo lo mismo, saca el filtro.
+            alElegir={(e, barra) => {
+              const delBuque = barra && buques.includes(barra) ? barra : null;
+              const mismo = estado === e && (delBuque === null || buque === delBuque);
+              if (mismo) {
+                setEstado(null);
+                if (delBuque) setBuque("todos");
+                return;
+              }
+              setEstado(e);
+              if (delBuque) setBuque(delBuque);
+            }}
           />
           <span className="hint">
             Toca un color para ver esas filas abajo. Cobrado y en plazo salen de

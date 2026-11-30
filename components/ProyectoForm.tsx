@@ -244,6 +244,44 @@ export default function ProyectoForm({
           <span className="hint">Es el que sale en el documento en ingles</span>
         </div>
       </div>
+      {proyecto?.estructura_tarifaria === "time_charter" && (
+        <>
+          <div className="form-section">Cabecera del hire statement</div>
+          <div className="form-grid">
+            <div className="fg">
+              <label>CP Date</label>
+              <input type="date" name="cp_fecha" defaultValue={proyecto?.cp_fecha ?? ""} />
+            </div>
+            <div className="fg">
+              <label>Charter Party</label>
+              <input
+                name="charter_party"
+                defaultValue={proyecto?.charter_party ?? ""}
+                placeholder="BIMCO Supplytime 2017"
+              />
+            </div>
+            <div className="fg">
+              <label>Hire (condicion)</label>
+              <input
+                name="hire_condicion"
+                defaultValue={proyecto?.hire_condicion ?? ""}
+                placeholder="Minimum hire 30 days @ $21,800"
+              />
+              <span className="hint">Sale tal cual en el hire statement</span>
+            </div>
+          </div>
+          <div className="form-grid">
+            <div className="fg">
+              <label>Special Considerations</label>
+              <textarea
+                name="consideraciones_especiales"
+                rows={3}
+                defaultValue={proyecto?.consideraciones_especiales ?? ""}
+              />
+            </div>
+          </div>
+        </>
+      )}
       <div className="form-grid">
         <div className="fg">
           <label>Buque</label>

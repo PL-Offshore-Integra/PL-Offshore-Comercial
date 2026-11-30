@@ -1,0 +1,458 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { BotonGuardar } from "@/components/BotonGuardar";
+import { registrarPagoBroker } from "@/app/(app)/proyectos/broker-actions";
+import { fechaLegible } from "@/lib/fechas";
+
+// El tablero del brokeraje. Todo en USD. Se filtra por proyecto y cada socio se
+// abre para ver sus pagos: lo importante —lo facturado, lo cobrado, lo que se
+// reparte, lo que se pago y lo que se debe— se lee sin entrar a ninguna parte.
+export type DatosProyecto = {
+  id: string;
+  nro: string;
+  nombre: string;
+  hasta: string | null;
+  facturado: number;
+  cobrado: number;
+  vencido: number;
+  devengado: { PL: number; MMG: number; HF: number };
+  // Que parte de cada factura es de cada socio.
+  participacion: { MMG: number; HF: number };
+  facturas: { id: string; nro: string | null; fecha: string; importe: number }[];
+  pagado: { MMG: number; HF: number };
+  meses: { mes: string; PL: number; MMG: number; HF: number }[];
+  movimientos: {
+    id: string;
+    socio: "MMG" | "HF";
+    tipo: string;
+    fecha: string;
+    importe: number;
+    referencia: string | null;
+  }[];
+  abiertas: {
+    id: string;
+    nro: string | null;
+    vencimiento: string | null;
+    importe: number;
+    vencida: boolean;
+  }[];
+};
+
+const usd = (v: number) =>
+  new Intl.NumberFormat("es-AR", { style: "currency", currency: "USD" }).format(v);
+const usd0 = (v: number) =>
+  new Intl.NumberFormat("es-AR", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(v);
+
+const MES = ["", "Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+const COLOR = { PL: "#002247", MMG: "#FBBC05", HF: "#8A939C" } as const;
+const TIPO: Record<string, string> = {
+  pago: "Pago",
+  pago_por_cuenta: "Pago por cuenta",
+  factura: "Factura del socio",
+};
+
+export default function BrokerTablero({ proyectos }: { proyectos: DatosProyecto[] }) {
+  const [elegido, setElegido] = useState<string>("todos");
+  const [socioAbierto, setSocioAbierto] = useState<"MMG" | "HF" | null>(null);
+  const [mesElegido, setMesElegido] = useState<string | null>(null);
+
+  const ps = elegido === "todos" ? proyectos : proyectos.filter((p) => p.id === elegido);
+  const suma = (f: (p: DatosProyecto) => number) => ps.reduce((a, p) => a + f(p), 0);
+
+  const facturado = suma((p) => p.facturado);
+  const cobrado = suma((p) => p.cobrado);
+  const vencido = suma((p) => p.vencido);
+  const dev = {
+    PL: suma((p) => p.devengado.PL),
+    MMG: suma((p) => p.devengado.MMG),
+    HF: suma((p) => p.devengado.HF),
+  };
+  const pag = { MMG: suma((p) => p.pagado.MMG), HF: suma((p) => p.pagado.HF) };
+
+  // Meses de los proyectos elegidos, juntos.
+  const porMes = new Map<string, { PL: number; MMG: number; HF: number }>();
+  for (const p of ps)
+    for (const m of p.meses) {
+      const x = porMes.get(m.mes) ?? { PL: 0, MMG: 0, HF: 0 };
+      x.PL += m.PL;
+      x.MMG += m.MMG;
+      x.HF += m.HF;
+      porMes.set(m.mes, x);
+    }
+  const meses = [...porMes.entries()].sort(([a], [b]) => (a < b ? -1 : 1));
+  const maximo = Math.max(...meses.map(([, x]) => x.PL + x.MMG + x.HF), 1);
+
+  const abiertas = ps
+    .flatMap((p) => p.abiertas.map((f) => ({ ...f, proyecto: p.nro })))
+    .sort((a, b) => String(a.vencimiento).localeCompare(String(b.vencimiento)));
+
+  const totalReparto = dev.PL + dev.MMG + dev.HF || 1;
+
+  return (
+    <div>
+      {/* El filtro: tocar un proyecto cambia todo lo de abajo. */}
+      <div className="mb16" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+        <button
+          type="button"
+          className={`btn btn-sm ${elegido === "todos" ? "btn-primary" : "btn-ghost"}`}
+          onClick={() => setElegido("todos")}
+        >
+          Todos
+        </button>
+        {proyectos.map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            className={`btn btn-sm ${elegido === p.id ? "btn-primary" : "btn-ghost"}`}
+            onClick={() => setElegido(p.id)}
+          >
+            {p.nro} · {p.nombre.replace("Broker FIT · ", "")}
+          </button>
+        ))}
+      </div>
+
+      {/* Lo que se facturo y se cobro. */}
+      <div className="stats">
+        <div className="stat">
+          <div className="stat-label">Facturado a FIT</div>
+          <div className="stat-value">{usd0(facturado)}</div>
+          <span className="hint">
+            {ps.length === 1 && ps[0].hasta ? `hasta ${fechaLegible(ps[0].hasta)}` : `${ps.length} proyectos`}
+          </span>
+        </div>
+        <div className="stat">
+          <div className="stat-label">Cobrado</div>
+          <div className="stat-value">{usd0(cobrado)}</div>
+          <span className="hint">{facturado > 0 ? Math.round((cobrado / facturado) * 100) : 0}% de lo facturado</span>
+        </div>
+        <div className="stat">
+          <div className="stat-label">Por cobrar</div>
+          <div className="stat-value">{usd0(facturado - cobrado)}</div>
+          <span className="hint">{vencido > 0 ? `${usd0(vencido)} vencidos` : "nada vencido"}</span>
+        </div>
+      </div>
+
+      {/* Como se reparte lo facturado. */}
+      <div className="card">
+        <div className="card-title">
+          <span>Como se reparte lo facturado</span>
+        </div>
+        <div className="barra-pista" style={{ height: 34 }}>
+          {(["PL", "MMG", "HF"] as const).map((k) =>
+            dev[k] > 0 ? (
+              <div
+                key={k}
+                className="barra-seg"
+                style={{ width: `${(dev[k] / totalReparto) * 100}%`, background: COLOR[k] }}
+                title={`${k}: ${usd(dev[k])}`}
+              >
+                <span
+                  className="barra-etiqueta cifra"
+                  style={{ color: k === "MMG" ? "#0B0B0B" : "#FFFFFF" }}
+                >
+                  {usd0(dev[k])}
+                </span>
+              </div>
+            ) : null
+          )}
+        </div>
+        <div className="hint" style={{ display: "flex", gap: 16, marginTop: 8 }}>
+          {(["PL", "MMG", "HF"] as const).map((k) =>
+            dev[k] > 0 ? (
+              <span key={k}>
+                <span
+                  style={{ display: "inline-block", width: 10, height: 10, background: COLOR[k], marginRight: 4 }}
+                />
+                {k === "PL" ? "Se queda PL" : k}
+              </span>
+            ) : null
+          )}
+        </div>
+      </div>
+
+      {/* Los socios: cuanto les corresponde, cuanto se les pago, cuanto se les debe. */}
+      <div className="stats">
+        {(["MMG", "HF"] as const).map((so) => {
+          if (dev[so] === 0 && pag[so] === 0) return null;
+          const saldo = dev[so] - pag[so];
+          const pct = dev[so] > 0 ? Math.min(100, (pag[so] / dev[so]) * 100) : 0;
+          const abierto = socioAbierto === so;
+          return (
+            <button
+              key={so}
+              type="button"
+              className="stat"
+              style={{ textAlign: "left", cursor: "pointer", borderColor: abierto ? "var(--navy)" : undefined }}
+              onClick={() => setSocioAbierto(abierto ? null : so)}
+              aria-pressed={abierto}
+            >
+              <div className="stat-label">
+                {so === "MMG" ? "MMG · Mauricio Garrido" : "HF"} · se le debe
+              </div>
+              <div className="stat-value">{usd0(saldo)}</div>
+              <div className="barra-pista" style={{ height: 10, margin: "10px 0 6px" }}>
+                <div className="barra-seg" style={{ width: `${pct}%`, background: "#0CA30C" }} />
+              </div>
+              <span className="hint">
+                Corresponde {usd0(dev[so])} · pagado {usd0(pag[so])} ({Math.round(pct)}%)
+              </span>
+              <span className="hint">{abierto ? "Ocultar pagos" : "Ver pagos"}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {socioAbierto && (
+        <EstadoDeCuenta socio={socioAbierto} proyectos={ps} proyectoInicial={elegido} />
+      )}
+
+      {/* Mes a mes: tocar una barra la destaca. */}
+      <div className="card">
+        <div className="card-title">
+          <span>Devengado por mes · dias de servicio</span>
+          {mesElegido && (
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setMesElegido(null)}>
+              Quitar seleccion
+            </button>
+          )}
+        </div>
+        {meses.map(([mes, x]) => {
+          const total = x.PL + x.MMG + x.HF;
+          const atenuado = mesElegido !== null && mesElegido !== mes;
+          return (
+            <button
+              key={mes}
+              type="button"
+              className="barra-fila"
+              style={{
+                display: "block",
+                width: "100%",
+                textAlign: "left",
+                background: "none",
+                border: 0,
+                padding: 0,
+                cursor: "pointer",
+                opacity: atenuado ? 0.35 : 1,
+              }}
+              onClick={() => setMesElegido(mesElegido === mes ? null : mes)}
+            >
+              <div className="barra-cabeza">
+                <span className="barra-nombre">
+                  {MES[Number(mes.slice(5))]} {mes.slice(0, 4)}
+                </span>
+                <span className="barra-total">{usd0(total)}</span>
+              </div>
+              <div className="barra-pista" style={{ width: `${(total / maximo) * 100}%` }}>
+                {(["PL", "MMG", "HF"] as const).map((k) =>
+                  x[k] > 0 ? (
+                    <div
+                      key={k}
+                      className="barra-seg"
+                      style={{ width: `${(x[k] / total) * 100}%`, background: COLOR[k] }}
+                      title={`${k}: ${usd(x[k])}`}
+                    />
+                  ) : null
+                )}
+              </div>
+              {mesElegido === mes && (
+                <div className="hint" style={{ marginTop: 6 }}>
+                  PL {usd(x.PL)} · MMG {usd(x.MMG)} · HF {usd(x.HF)}
+                </div>
+              )}
+            </button>
+          );
+        })}
+        <span className="hint">Todas las barras estan en la misma escala. Toca un mes para ver su detalle.</span>
+      </div>
+
+      {abiertas.length > 0 && (
+        <div className="card">
+          <div className="card-title">
+            <span>Facturas sin cobrar ({abiertas.length})</span>
+          </div>
+          <div className="table-wrap">
+            <table className="tabla-lista">
+              <thead>
+                <tr>
+                  <th>Factura</th>
+                  <th>Proyecto</th>
+                  <th>Vencimiento</th>
+                  <th style={{ textAlign: "right" }}>Importe</th>
+                  <th>Estado</th>
+                </tr>
+              </thead>
+              <tbody>
+                {abiertas.map((f) => (
+                  <tr key={f.id}>
+                    <td className="text-mono cel-nro">
+                      <Link href={`/facturacion/${f.id}`}>{f.nro ?? "sin nro"}</Link>
+                    </td>
+                    <td className="text-mono">{f.proyecto}</td>
+                    <td className="text-mono">{fechaLegible(f.vencimiento)}</td>
+                    <td className="text-mono cel-valor" style={{ textAlign: "right" }}>{usd(f.importe)}</td>
+                    <td>
+                      <span className={`badge ${f.vencida ? "b-red" : "b-gray"}`}>
+                        {f.vencida ? "Vencida" : "En plazo"}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+type Linea = {
+  clave: string;
+  fecha: string;
+  concepto: string;
+  devengado: number;
+  pagado: number;
+};
+
+// El estado de cuenta de un socio: lo que se le fue devengando con cada factura
+// a FIT contra lo que se le pago, en orden de fecha y con el saldo corrido. La
+// factura del socio no entra: es informativa y no mueve el saldo.
+function EstadoDeCuenta({
+  socio,
+  proyectos,
+  proyectoInicial,
+}: {
+  socio: "MMG" | "HF";
+  proyectos: DatosProyecto[];
+  proyectoInicial: string;
+}) {
+  const [formAbierto, setFormAbierto] = useState(false);
+
+  const lineas: Linea[] = [];
+  for (const p of proyectos) {
+    for (const f of p.facturas) {
+      const d = f.importe * p.participacion[socio];
+      if (d <= 0) continue;
+      lineas.push({
+        clave: "f" + f.id,
+        fecha: f.fecha,
+        concepto: "Factura " + (f.nro ?? "sin nro") + " · " + p.nro,
+        devengado: d,
+        pagado: 0,
+      });
+    }
+    for (const m of p.movimientos) {
+      if (m.socio !== socio || m.tipo === "factura") continue;
+      lineas.push({
+        clave: "m" + m.id,
+        fecha: m.fecha,
+        concepto: (TIPO[m.tipo] ?? m.tipo) + (m.referencia ? " · " + m.referencia : "") + " · " + p.nro,
+        devengado: 0,
+        pagado: m.importe,
+      });
+    }
+  }
+  // Por fecha; el mismo dia, primero lo devengado.
+  lineas.sort((a, b) => (a.fecha === b.fecha ? b.devengado - a.devengado : a.fecha < b.fecha ? -1 : 1));
+  let saldo = 0;
+  const conSaldo = lineas.map((l) => {
+    saldo += l.devengado - l.pagado;
+    return { ...l, saldo };
+  });
+  const totalDev = lineas.reduce((a, l) => a + l.devengado, 0);
+  const totalPag = lineas.reduce((a, l) => a + l.pagado, 0);
+
+  const aplicables = proyectos.filter((p) => p.participacion[socio] > 0);
+
+  return (
+    <div className="card">
+      <div className="card-title">
+        <span>Estado de cuenta · {socio}</span>
+        <button type="button" className="btn btn-amarillo btn-sm" onClick={() => setFormAbierto(!formAbierto)}>
+          {formAbierto ? "Cancelar" : "Registrar pago"}
+        </button>
+      </div>
+
+      {formAbierto && (
+        <form action={registrarPagoBroker} className="form-grid mb16">
+          <input type="hidden" name="socio" value={socio} />
+          <label>
+            Proyecto
+            <select
+              name="proyecto_id"
+              defaultValue={aplicables.find((p) => p.id === proyectoInicial)?.id ?? aplicables[0]?.id}
+            >
+              {aplicables.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.nro} · {p.nombre.replace("Broker FIT · ", "")}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Tipo
+            <select name="tipo" defaultValue="pago">
+              <option value="pago">Pago</option>
+              <option value="pago_por_cuenta">Pago por cuenta</option>
+            </select>
+          </label>
+          <label>
+            Fecha
+            <input type="date" name="fecha" required />
+          </label>
+          <label>
+            Importe USD
+            <input name="importe" inputMode="decimal" required />
+          </label>
+          <label>
+            Referencia
+            <input name="referencia" placeholder="Houston-A, transferencia..." />
+          </label>
+          <BotonGuardar className="btn btn-amarillo btn-sm">Guardar pago</BotonGuardar>
+        </form>
+      )}
+
+      <div className="table-wrap">
+        <table className="tabla-lista">
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Concepto</th>
+              <th style={{ textAlign: "right" }}>Devengado</th>
+              <th style={{ textAlign: "right" }}>Pagado</th>
+              <th style={{ textAlign: "right" }}>Saldo</th>
+            </tr>
+          </thead>
+          <tbody>
+            {conSaldo.map((l) => (
+              <tr key={l.clave}>
+                <td className="text-mono">{fechaLegible(l.fecha)}</td>
+                <td>{l.concepto}</td>
+                <td className="text-mono cel-valor" style={{ textAlign: "right" }}>{l.devengado > 0 ? usd(l.devengado) : ""}</td>
+                <td className="text-mono cel-valor" style={{ textAlign: "right" }}>{l.pagado > 0 ? usd(l.pagado) : ""}</td>
+                <td className="text-mono cel-valor" style={{ textAlign: "right" }}>{usd(l.saldo)}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr className="fila-total">
+              <td>Total</td>
+              <td />
+              <td className="text-mono cel-valor" style={{ textAlign: "right" }}>{usd(totalDev)}</td>
+              <td className="text-mono cel-valor" style={{ textAlign: "right" }}>{usd(totalPag)}</td>
+              <td className="text-mono cel-valor" style={{ textAlign: "right" }}>
+                <strong>{usd(totalDev - totalPag)}</strong>
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <span className="hint">
+        Devengado: lo que le corresponde de cada factura a FIT, en su fecha de emision. Pagado: lo que
+        se le transfirio, incluidos los pagos por cuenta. El saldo es lo que se le debe.
+      </span>
+    </div>
+  );
+}

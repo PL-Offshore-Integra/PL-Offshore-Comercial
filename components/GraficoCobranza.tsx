@@ -1,3 +1,9 @@
+// Lo dibuja el navegador: lee el modo privado del contexto. Hasta ahora solo
+// lo usaba el Tablero, que ya es cliente; desde que tambien lo usa
+// Facturacion, que es de servidor, la frontera tiene que estar aca.
+"use client";
+
+import Link from "next/link";
 import {
   ESTADOS_DE_COBRANZA,
   type BarraDeCobranza,
@@ -54,6 +60,7 @@ export default function GraficoCobranza({
   totalesPorEstado,
   elegido = null,
   alElegir,
+  enlaces,
 }: {
   barras: BarraDeCobranza[];
   moneda: Moneda;
@@ -61,7 +68,12 @@ export default function GraficoCobranza({
   // El estado filtrado, para atenuar el resto.
   elegido?: EstadoDeCobranza | null;
   // Si viene, cada segmento y cada chip se puede tocar para filtrar.
-  alElegir?: (estado: EstadoDeCobranza) => void;
+  alElegir?: (estado: EstadoDeCobranza, barra?: string) => void;
+  // Para quien no puede pasar funciones (una pagina de servidor): a donde lleva
+  // tocar cada barra, por nombre. `facturado` abre el listado de lo facturado
+  // de esa unidad; `pendiente` —el segmento ambar— lleva a lo que falta
+  // facturar.
+  enlaces?: Record<string, { facturado: string; pendiente: string }>;
 }) {
   // Todas las barras contra el mismo maximo: es lo que permite comparar un
   // buque con otro de un vistazo.
@@ -113,7 +125,13 @@ export default function GraficoCobranza({
         return (
           <div key={barra.nombre} className="barra-fila">
             <div className="barra-cabeza">
-              <span className="barra-nombre">{barra.nombre}</span>
+              {enlaces?.[barra.nombre] ? (
+                <Link href={enlaces[barra.nombre].facturado} className="barra-nombre barra-enlace">
+                  {barra.nombre}
+                </Link>
+              ) : (
+                <span className="barra-nombre">{barra.nombre}</span>
+              )}
               <b className="barra-total cifra">{plata(moneda, barra.total)}</b>
             </div>
             <div className="barra-pista">
@@ -154,6 +172,21 @@ export default function GraficoCobranza({
                   ? `${barra.nombre} · ${e.label}`
                   : `${barra.nombre} · ${e.label}: ${plata(moneda, parte.monto)}`;
 
+                const enlace = enlaces?.[barra.nombre];
+                if (enlace && !alElegir) {
+                  return (
+                    <Link
+                      key={parte.estado}
+                      href={parte.estado === "sin_facturar" ? enlace.pendiente : enlace.facturado}
+                      className={`${clases} barra-enlace`}
+                      style={estilo}
+                      title={titulo}
+                    >
+                      {adentro}
+                    </Link>
+                  );
+                }
+
                 return alElegir ? (
                   <button
                     key={parte.estado}
@@ -162,7 +195,7 @@ export default function GraficoCobranza({
                     style={estilo}
                     title={titulo}
                     aria-pressed={elegido === parte.estado}
-                    onClick={() => alElegir(parte.estado)}
+                    onClick={() => alElegir(parte.estado, barra.nombre)}
                   >
                     {adentro}
                   </button>

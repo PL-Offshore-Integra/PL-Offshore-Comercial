@@ -245,3 +245,280 @@ export function esperaParaFacturar<
     };
   });
 }
+
+// ── LA GRILLA POR BUQUE Y POR MES ─────────────────────────────────────────
+//
+// Es la forma en que la planilla mira la facturacion: una hoja por buque y,
+// adentro, una fila por trabajo con su mes. La diferencia es cual mes.
+//
+// POR QUE DOS CRITERIOS Y NO UNO
+//
+//   El viaje 1 del Golondrina se hizo en enero y se facturo en junio: en el
+//   Excel figura en ENE, porque la columna "Mes" es la del trabajo. Mirado
+//   por mes de operacion se ve cuanto produjo el buque cada mes, que es la
+//   pregunta comercial; mirado por mes de facturacion se ve cuanto se emitio,
+//   que es la pregunta de caja. Son dos ejes distintos sobre los mismos
+//   numeros y ninguno reemplaza al otro, asi que la pantalla conmuta.
+//
+// POR QUE TODO EN NETO
+//
+//   En el tablero general "Facturado" es el bruto y los estados son netos,
+//   porque ahi la comision se muestra aparte. Aca cada celda tiene que cerrar
+//   —facturado = cobrado + en plazo + vencido—, y con el bruto de un lado y
+//   el neto del otro no cerraria: la PRY-2 de UABL tiene 93.000 de comision.
+//   Asi que la grilla es toda neta y lo dice.
+//
+// EL MES DE UNA FACTURA SIN SALIDA
+//
+//   Por mes de operacion, una factura que no cuelga de ninguna salida no
+//   tiene mes de trabajo: se la ubica por su emision. Es la unica
+//   aproximacion de la grilla y hoy no afecta a ninguna, porque las 23
+//   cuelgan de una salida.
+export type CriterioDeMes = "operacion" | "facturacion";
+
+export type CeldaDelMes = {
+  mes: string; // "2026-06"
+  facturado: number;
+  cobrado: number;
+  enPlazo: number;
+  vencido: number;
+  sinFacturar: number;
+  facturas: number;
+};
+
+export type FilaDeBuque = {
+  buque: string;
+  meses: CeldaDelMes[];
+  // Lo que falta facturar y no tiene mes en este criterio: por mes de
+  // facturacion no existe el mes de una factura que todavia no se emitio.
+  sinMes: number;
+  total: CeldaDelMes;
+};
+
+export type SalidaSinFacturar = {
+  buque: string | null;
+  moneda: Moneda;
+  pendiente: number;
+  fecha_inicio: string | null;
+};
+
+const mesDe = (fecha: string | null): string | null =>
+  fecha ? fecha.slice(0, 7) : null;
+
+// Todos los meses entre el primero y el ultimo, incluidos los vacios: un mes
+// sin facturacion es informacion, y saltearlo hace creer que no existio.
+function mesesSeguidos(presentes: string[]): string[] {
+  if (presentes.length === 0) return [];
+  const orden = [...presentes].sort();
+  const [desde, hasta] = [orden[0], orden[orden.length - 1]];
+  const out: string[] = [];
+  let [a, m] = desde.split("-").map(Number);
+  for (;;) {
+    const actual = `${a}-${String(m).padStart(2, "0")}`;
+    out.push(actual);
+    if (actual === hasta) break;
+    m += 1;
+    if (m > 12) { m = 1; a += 1; }
+    // Red de seguridad por si entrara una fecha disparatada: 50 anios de
+    // columnas no se dibujan, se avisa cortando.
+    if (out.length > 600) break;
+  }
+  return out;
+}
+
+const celdaVacia = (mes: string): CeldaDelMes => ({
+  mes,
+  facturado: 0,
+  cobrado: 0,
+  enPlazo: 0,
+  vencido: 0,
+  sinFacturar: 0,
+  facturas: 0,
+});
+
+const sumarCeldas = (mes: string, celdas: CeldaDelMes[]): CeldaDelMes =>
+  celdas.reduce(
+    (a, c) => ({
+      mes,
+      facturado: a.facturado + c.facturado,
+      cobrado: a.cobrado + c.cobrado,
+      enPlazo: a.enPlazo + c.enPlazo,
+      vencido: a.vencido + c.vencido,
+      sinFacturar: a.sinFacturar + c.sinFacturar,
+      facturas: a.facturas + c.facturas,
+    }),
+    celdaVacia(mes)
+  );
+
+export function facturacionPorBuqueYMes(
+  facturas: FacturaListada[],
+  sinFacturar: SalidaSinFacturar[],
+  hoy: string,
+  moneda: Moneda,
+  criterio: CriterioDeMes
+): { meses: string[]; buques: FilaDeBuque[]; flota: FilaDeBuque } {
+  const suyas = facturas.filter((f) => f.moneda === moneda);
+  const suyasSin = sinFacturar.filter((s) => s.moneda === moneda);
+
+  const mesDeFactura = (f: FacturaListada): string =>
+    criterio === "operacion"
+      ? mesDe(f.salida_desde) ?? f.fecha_emision.slice(0, 7)
+      : f.fecha_emision.slice(0, 7);
+
+  const mesDeSalida = (s: SalidaSinFacturar): string | null =>
+    criterio === "operacion" ? mesDe(s.fecha_inicio) : null;
+
+  const meses = mesesSeguidos([
+    ...suyas.map(mesDeFactura),
+    ...suyasSin.map(mesDeSalida).filter((m): m is string => m !== null),
+  ]);
+
+  const nombreDe = (b: string | null) => b ?? "Sin buque";
+  const buques = [
+    ...new Set([
+      ...suyas.map((f) => nombreDe(f.buque)),
+      ...suyasSin.map((s) => nombreDe(s.buque)),
+    ]),
+  ].sort((a, b) => a.localeCompare(b, "es"));
+
+  const fila = (buque: string): FilaDeBuque => {
+    const fs = suyas.filter((f) => nombreDe(f.buque) === buque);
+    const ss = suyasSin.filter((s) => nombreDe(s.buque) === buque);
+
+    const celdas = meses.map((mes) => {
+      const delMes = fs.filter((f) => mesDeFactura(f) === mes);
+      const neto = (xs: FacturaListada[]) => xs.reduce((a, f) => a + netoDeFactura(f), 0);
+      return {
+        mes,
+        facturado: neto(delMes),
+        cobrado: neto(delMes.filter((f) => f.cobro_moneda !== null)),
+        enPlazo: neto(delMes.filter((f) => estadoDeFactura(f, hoy) === "en_plazo")),
+        vencido: neto(delMes.filter((f) => estadoDeFactura(f, hoy) === "vencida")),
+        sinFacturar: ss
+          .filter((s) => mesDeSalida(s) === mes)
+          .reduce((a, s) => a + s.pendiente, 0),
+        facturas: delMes.length,
+      };
+    });
+
+    return {
+      buque,
+      meses: celdas,
+      sinMes: ss
+        .filter((s) => mesDeSalida(s) === null)
+        .reduce((a, s) => a + s.pendiente, 0),
+      total: sumarCeldas("total", celdas),
+    };
+  };
+
+  const filas = buques.map(fila);
+
+  return {
+    meses,
+    buques: filas,
+    flota: {
+      buque: "Toda la flota",
+      meses: meses.map((mes, i) => sumarCeldas(mes, filas.map((f) => f.meses[i]))),
+      sinMes: filas.reduce((a, f) => a + f.sinMes, 0),
+      total: sumarCeldas("total", filas.map((f) => f.total)),
+    },
+  };
+}
+
+// ── LO QUE FACTURO CADA UNIDAD DE NEGOCIO ─────────────────────────────────
+//
+// Es lo primero que hay que ver al entrar a Facturacion: cuanto hizo cada
+// negocio. El tablero del Excel lo muestra igual —RESUMEN FLOTA arriba y una
+// columna por buque abajo—, con la diferencia de que ahi las unidades son los
+// buques y aca hay una tercera que no tiene buque propio.
+//
+// QUE ES UNA UNIDAD DE NEGOCIO
+//
+//   Los dos remolcadores propios son una cada uno: la plata que entra es el
+//   hire del buque. El brokeraje es otra cosa: el buque no es nuestro y lo
+//   que se factura es la intermediacion, asi que agrupar al MMA Majestic con
+//   los propios mezclaria flota con comision.
+//
+//   La marca no se inventa aca: el proyecto ya dice `estructura_tarifaria =
+//   'broker'` desde la 0024, que es lo que lo distingue de un time charter.
+//   La pantalla solo la lee. Si algun dia hay otra unidad —una tercera linea
+//   de negocio— va a necesitar su propia marca en el proyecto, no una regla
+//   adivinada por el nombre del buque.
+export type UnidadDeNegocio = {
+  unidad: string;
+  facturas: number;
+  salidas: number;
+  facturado: number;
+  cobrado: number;
+  enPlazo: number;
+  vencido: number;
+  sinFacturar: number;
+  porcentajeCobrado: number;
+};
+
+export function facturacionPorUnidad(
+  facturas: FacturaListada[],
+  sinFacturar: { proyecto_id: string; moneda: Moneda; pendiente: number }[],
+  salidas: { proyecto_id: string; moneda: Moneda }[],
+  unidadDe: (proyectoId: string) => string,
+  hoy: string,
+  moneda: Moneda,
+  // Las unidades que existen aunque todavia no tengan nada cargado. Una
+  // unidad sin facturas no es lo mismo que una unidad que no existe: el
+  // brokeraje tiene un proyecto abierto y cero salidas, y esa linea en cero
+  // es justamente lo que hay que ver.
+  tambien: string[] = []
+): { unidades: UnidadDeNegocio[]; total: UnidadDeNegocio } {
+  const suyas = facturas.filter((f) => f.moneda === moneda);
+  const suyasSin = sinFacturar.filter((s) => s.moneda === moneda);
+  const suyasSal = salidas.filter((s) => s.moneda === moneda);
+
+  const nombres = [
+    ...new Set([
+      ...suyas.map((f) => unidadDe(f.proyecto_id)),
+      ...suyasSin.map((s) => unidadDe(s.proyecto_id)),
+      ...suyasSal.map((s) => unidadDe(s.proyecto_id)),
+      ...tambien,
+    ]),
+  ];
+
+  const armar = (unidad: string | null): UnidadDeNegocio => {
+    const mia = (p: string) => unidad === null || unidadDe(p) === unidad;
+    const fs = suyas.filter((f) => mia(f.proyecto_id));
+    const ss = suyasSin.filter((s) => mia(s.proyecto_id));
+    const neto = (xs: FacturaListada[]) => xs.reduce((a, f) => a + netoDeFactura(f), 0);
+
+    const facturado = neto(fs);
+    const cobrado = neto(fs.filter((f) => f.cobro_moneda !== null));
+
+    return {
+      unidad: unidad ?? "Total",
+      facturas: fs.length,
+      salidas: suyasSal.filter((s) => mia(s.proyecto_id)).length,
+      facturado,
+      cobrado,
+      enPlazo: neto(fs.filter((f) => estadoDeFactura(f, hoy) === "en_plazo")),
+      vencido: neto(fs.filter((f) => estadoDeFactura(f, hoy) === "vencida")),
+      sinFacturar: ss.reduce((a, s) => a + s.pendiente, 0),
+      // Sobre lo facturado, no sobre lo que falta facturar: son dos cosas y
+      // mezclarlas da un porcentaje que no significa nada.
+      porcentajeCobrado: facturado > 0 ? cobrado / facturado : 0,
+    };
+  };
+
+  // De mayor a menor facturacion: la unidad que mas factura va primero. El
+  // orden alfabetico no decia nada —ponia a Broker, que no facturo nada,
+  // entre los dos buques— y lo primero que se pregunta al entrar es quien
+  // factura mas. A igual facturacion desempata lo que falta facturar, y
+  // recien ahi el nombre, para que el orden no baile entre dos cargas.
+  const unidades = nombres
+    .map((n) => armar(n))
+    .sort(
+      (a, b) =>
+        b.facturado - a.facturado ||
+        b.sinFacturar - a.sinFacturar ||
+        a.unidad.localeCompare(b.unidad, "es")
+    );
+
+  return { unidades, total: armar(null) };
+}

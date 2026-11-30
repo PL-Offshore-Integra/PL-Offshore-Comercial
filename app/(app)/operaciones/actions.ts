@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { aTimestamp } from "@/lib/fechas";
 import { createClient } from "@/lib/supabase/server";
 import { resolverZona } from "@/lib/zonas";
+import { EXTRAS } from "@/lib/renglones";
 import {
   calcularValor,
   comisionTotal,
@@ -164,9 +165,136 @@ export async function actualizarOperacion(id: string, formData: FormData) {
 
   await guardarTarifas(supabase, id, formData);
 
+  // Una salida con renglones (un hire statement) vale lo que suman sus
+  // renglones, no lo que da el calculo de tarifas: sin esto, editar el nombre
+  // de un statement le pisaria el valor.
+  await recalcularValorDeRenglones(supabase, id);
+
   revalidatePath("/proyectos");
   revalidatePath(`/proyectos/${previa.proyecto_id}`);
   redirect(`/proyectos/${previa.proyecto_id}`);
+}
+
+// El valor de la salida es la suma de los importes de sus renglones, que
+// calcula la base (0044). Se lee de vuelta lo que la base calculo en vez de
+// repetir la cuenta aca, asi no pueden diferir ni en un centavo. Sin renglones
+// no toca nada: la salida sigue valiendo lo que ya valia.
+async function recalcularValorDeRenglones(supabase: Cliente, operacionId: string) {
+  const { data, error } = await supabase
+    .from("operacion_renglones")
+    .select("importe")
+    .eq("operacion_id", operacionId);
+  if (error) throw new Error(error.message);
+  if (!data || data.length === 0) return;
+
+  const total =
+    Math.round(data.reduce((a, r) => a + Number(r.importe ?? 0), 0) * 100) / 100;
+  const { error: eUpd } = await supabase
+    .from("operaciones")
+    .update({ valor: total })
+    .eq("id", operacionId);
+  if (eUpd) throw new Error(eUpd.message);
+}
+
+// Un hire statement nuevo: una salida del proyecto con sus renglones. El hire
+// siempre va; lo demas, solo si se lo tildo. Hereda del proyecto lo que la
+// salida de un time charter hereda siempre: buque, cliente, moneda, IVA, zona.
+export async function crearHireStatement(formData: FormData) {
+  const supabase = await createClient();
+
+  const proyectoId = str(formData, "proyecto_id");
+  if (!proyectoId) throw new Error("El statement necesita un proyecto.");
+  const nombre = str(formData, "nombre");
+  if (!nombre) throw new Error("El statement necesita un nombre.");
+
+  const desde = fechaHora(formData, "hire_desde");
+  const hasta = fechaHora(formData, "hire_hasta");
+  const precioHire = numOrNull(formData.get("hire_precio") ?? undefined);
+  if (!desde || !hasta) throw new Error("Faltan las fechas del hire.");
+  if (hasta <= desde) throw new Error("La fecha de fin tiene que ser posterior a la de inicio.");
+  if (precioHire === null) throw new Error("Falta la tarifa diaria del hire.");
+
+  const { data: proy, error: eProy } = await supabase
+    .from("proyectos")
+    .select("id, buque, cliente_final, moneda, iva, zona_id, estructura_tarifaria")
+    .eq("id", proyectoId)
+    .single();
+  if (eProy || !proy) throw new Error("No se encontro el proyecto del statement.");
+
+  const renglones: {
+    concepto: string;
+    detalle: string | null;
+    desde: string | null;
+    hasta: string | null;
+    cantidad: number | null;
+    unidad: string | null;
+    precio_unitario: number;
+  }[] = [
+    {
+      concepto: "hire",
+      detalle: str(formData, "hire_detalle"),
+      desde,
+      hasta,
+      cantidad: null,
+      unidad: "dia",
+      precio_unitario: precioHire,
+    },
+  ];
+  for (const e of EXTRAS) {
+    if (formData.get(`usa_${e.concepto}`) === null) continue;
+    const precio = numOrNull(formData.get(`${e.concepto}_precio`) ?? undefined);
+    const cantidad =
+      e.unidad === "global" ? 1 : numOrNull(formData.get(`${e.concepto}_cantidad`) ?? undefined);
+    if (precio === null || cantidad === null) {
+      throw new Error(`Falta la cantidad o el precio de "${e.label}".`);
+    }
+    renglones.push({
+      concepto: e.concepto,
+      detalle: str(formData, `${e.concepto}_detalle`),
+      desde: null,
+      hasta: null,
+      cantidad,
+      unidad: e.unidad,
+      precio_unitario: precio,
+    });
+  }
+
+  const { data: op, error: eOp } = await supabase
+    .from("operaciones")
+    .insert({
+      proyecto_id: proyectoId,
+      nombre,
+      buque: proy.buque,
+      cliente_final: proy.cliente_final,
+      zona_id: proy.zona_id,
+      fecha_inicio: desde,
+      fecha_fin: hasta,
+      moneda: proy.moneda,
+      iva: proy.iva,
+      estructura_tarifaria: proy.estructura_tarifaria,
+      valor: 0,
+      comision_total: 0,
+      estado: new Date(desde) > new Date() ? "planificada" : "en_curso",
+    })
+    .select("id")
+    .single();
+  if (eOp) throw new Error(eOp.message);
+
+  const { error: eRen } = await supabase
+    .from("operacion_renglones")
+    .insert(renglones.map((r, i) => ({ ...r, operacion_id: op.id, orden: i })));
+  if (eRen) {
+    // Una salida sin sus renglones valdria cero y nadie sabria por que.
+    await supabase.from("operaciones").delete().eq("id", op.id);
+    throw new Error(eRen.message);
+  }
+
+  await recalcularValorDeRenglones(supabase, op.id);
+
+  revalidatePath("/proyectos");
+  revalidatePath(`/proyectos/${proyectoId}`);
+  // Al crearlo se abre el documento, listo para exportar.
+  redirect(`/proyectos/${proyectoId}/operaciones/${op.id}/hire-statement`);
 }
 
 export async function borrarOperacion(id: string) {

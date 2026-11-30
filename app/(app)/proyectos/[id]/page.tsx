@@ -6,6 +6,7 @@ import {
   borrarAdjuntoProyecto,
   borrarProyecto,
 } from "@/app/(app)/proyectos/actions";
+import RepartoBroker from "@/components/RepartoBroker";
 import SubirAdjuntos from "@/components/SubirAdjuntos";
 import { pesoLegible } from "@/lib/adjuntos";
 import { BotonGuardar } from "@/components/BotonGuardar";
@@ -20,10 +21,12 @@ import {
   ESTADOS_OPERACION,
   etiquetaFactura,
   netoDeFactura,
+  type BrokerMovimiento,
   type FacturaListada,
   type Operacion,
   type Proyecto,
   type ProyectoAdjunto,
+  type ProyectoParticipacion,
   type ProyectoTarifa,
 } from "@/lib/types";
 
@@ -94,6 +97,20 @@ export default async function ProyectoPage({
     .order("fecha_inicio", { ascending: false, nullsFirst: false });
   const operaciones = (sal ?? []) as Operacion[];
 
+  // Las salidas con renglones son hire statements: tienen documento para exportar.
+  const { data: conRen } = operaciones.length
+    ? await supabase
+        .from("operacion_renglones")
+        .select("operacion_id")
+        .in(
+          "operacion_id",
+          operaciones.map((o) => o.id)
+        )
+    : { data: [] };
+  const esHireStatement = new Set(
+    (conRen ?? []).map((r: { operacion_id: string }) => r.operacion_id)
+  );
+
   const ejecutado = operaciones
     .filter((o) => o.estado !== "cancelada")
     .reduce((a, o) => a + Number(o.valor ?? 0), 0);
@@ -107,11 +124,29 @@ export default async function ProyectoPage({
     .order("fecha_emision", { ascending: false });
   const facturas = (fact ?? []) as FacturaListada[];
 
+  // Reparto de la comision de broker (0047): solo existe en proyectos de broker.
+  const { data: part } = await supabase
+    .from("proyecto_participaciones")
+    .select("*")
+    .eq("proyecto_id", id);
+  const participaciones = (part ?? []) as ProyectoParticipacion[];
+  const { data: movs } = await supabase
+    .from("broker_movimientos")
+    .select("*")
+    .eq("proyecto_id", id);
+  const movimientosBroker = (movs ?? []) as BrokerMovimiento[];
+  const esBroker = participaciones.length > 0 || movimientosBroker.length > 0;
+
   const hoy = hoyEnArgentina();
   const facturado = facturas.reduce((a, f) => a + Number(f.importe ?? 0), 0);
   const cobrado = facturas
     .filter((f) => f.cobro_moneda !== null)
     .reduce((a, f) => a + netoDeFactura(f), 0);
+
+  const facturasConPeriodo = facturas
+    .filter((f) => f.periodo_desde && f.periodo_hasta)
+    .sort((a, b) => (a.periodo_hasta! < b.periodo_hasta! ? 1 : -1));
+  const facturadoHasta = facturasConPeriodo[0]?.periodo_hasta ?? null;
 
   const guardar = actualizarProyecto.bind(null, proyecto.id);
   const eliminar = borrarProyecto.bind(null, proyecto.id);
@@ -166,12 +201,26 @@ export default async function ProyectoPage({
               </span>
             )}
           </span>
-          <Link
-            href={`/proyectos/${proyecto.id}/operaciones/nueva`}
-            className="btn btn-amarillo btn-sm"
-          >
-            Nueva salida
-          </Link>
+          <span style={{ display: "flex", gap: 8 }}>
+            {proyecto.estructura_tarifaria === "time_charter" && (
+              <Link
+                href={`/proyectos/${proyecto.id}/hire-statement/nuevo`}
+                className="btn btn-amarillo btn-sm"
+              >
+                Nuevo hire statement
+              </Link>
+            )}
+            <Link
+              href={`/proyectos/${proyecto.id}/operaciones/nueva`}
+              className={
+                proyecto.estructura_tarifaria === "time_charter"
+                  ? "btn btn-ghost btn-sm"
+                  : "btn btn-amarillo btn-sm"
+              }
+            >
+              {proyecto.estructura_tarifaria === "dia_garantizado" ? "Nuevo viaje" : "Nueva salida"}
+            </Link>
+          </span>
         </div>
 
         {operaciones.length === 0 ? (
@@ -215,6 +264,15 @@ export default async function ProyectoPage({
                       <td className="text-mono">{dias === null ? "—" : diasLegibles(dias)}</td>
                       <td className="text-mono cel-valor">{plata(o.valor, o.moneda)}</td>
                       <td style={{ textAlign: "right" }}>
+                        {esHireStatement.has(o.id) && (
+                          <Link
+                            href={`/proyectos/${proyecto.id}/operaciones/${o.id}/hire-statement`}
+                            className="btn btn-amarillo btn-sm"
+                            style={{ marginRight: 6 }}
+                          >
+                            Exportar
+                          </Link>
+                        )}
                         <Link
                           href={`/proyectos/${proyecto.id}/operaciones/${o.id}`}
                           className="btn btn-ghost btn-sm"
@@ -318,6 +376,65 @@ export default async function ProyectoPage({
           </div>
         )}
       </div>
+
+      {/* Periodos facturados: el seguimiento de lo que ya se facturo, por
+          periodo. Sale de las facturas que tienen periodo cargado (0045). */}
+      {facturasConPeriodo.length > 0 && (
+        <div className="card">
+          <div className="card-title">
+            <span>
+              Periodos facturados
+              {facturadoHasta && (
+                <span className="text-muted">
+                  {" "}
+                  · facturado hasta{" "}
+                  <span className="cifra">{fechaLegible(facturadoHasta)}</span>
+                </span>
+              )}
+            </span>
+          </div>
+          <div className="table-wrap">
+            <table className="tabla-lista">
+              <thead>
+                <tr>
+                  <th>Periodo</th>
+                  <th>Factura</th>
+                  <th>Importe</th>
+                  <th>Estado</th>
+                </tr>
+              </thead>
+              <tbody>
+                {facturasConPeriodo.map((f) => {
+                  const et = etiquetaFactura(estadoDeFactura(f, hoy));
+                  return (
+                    <tr key={f.id}>
+                      <td className="text-mono">
+                        {fechaLegible(f.periodo_desde)} – {fechaLegible(f.periodo_hasta)}
+                      </td>
+                      <td className="text-mono cel-nro">
+                        <Link href={`/facturacion/${f.id}`}>{f.nro_factura ?? "sin nro"}</Link>
+                      </td>
+                      <td className="text-mono cel-valor">{plata(f.importe, f.moneda)}</td>
+                      <td>
+                        <span className={`badge ${et.color}`}>{et.label}</span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {esBroker && (
+        <RepartoBroker
+          proyectoId={proyecto.id}
+          facturado={facturado}
+          participaciones={participaciones}
+          movimientos={movimientosBroker}
+        />
+      )}
 
       <div className="card">
         <div className="form-section">Contrato firmado</div>

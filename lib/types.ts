@@ -561,6 +561,12 @@ export interface Proyecto {
   scope_es: string | null;
   scope_en: string | null;
 
+  // Cabecera del hire statement (0048).
+  cp_fecha: string | null;
+  charter_party: string | null;
+  consideraciones_especiales: string | null;
+  hire_condicion: string | null;
+
   // Las estimadas vienen de la oportunidad; las reales se cargan cuando pasan.
   fecha_inicio_estimada: string | null;
   fecha_fin_estimada: string | null;
@@ -938,6 +944,10 @@ export interface Factura {
   fecha_emision: string;
   vencimiento: string | null;
 
+  // El periodo que cubre la factura (0045). Opcional: las anteriores no lo tienen.
+  periodo_desde: string | null;
+  periodo_hasta: string | null;
+
   importe: number;
   // Lo que se le paga al broker por esta factura.
   comision: number;
@@ -1308,4 +1318,24 @@ export function nombreContacto(c: BrokerContacto): string {
 export function empresaContacto(c: BrokerContacto): string {
   if (c.empresa) return c.empresa;
   return c.dominio ? `(${c.dominio})` : "—";
+}
+
+// Reparto de la comision de broker (0047)
+export interface ProyectoParticipacion {
+  id: string;
+  proyecto_id: string;
+  socio: "PL" | "MMG" | "HF";
+  usd_por_dia: number;
+}
+
+export interface BrokerMovimiento {
+  id: string;
+  proyecto_id: string;
+  socio: "MMG" | "HF";
+  tipo: "pago" | "pago_por_cuenta" | "factura";
+  fecha: string;
+  importe: number;
+  moneda: string;
+  referencia: string | null;
+  notas: string | null;
 }

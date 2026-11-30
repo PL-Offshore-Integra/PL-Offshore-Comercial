@@ -26,6 +26,58 @@ import {
 
 export const ID_FORM_OPERACION = "form-operacion";
 
+// LA REGLA DE MOB/DEMOB DE SERVICE MANAGEMENT
+//
+// Propuesta por Service Management y aceptada para todos los viajes:
+//   a. Buque madre y/o cliente distinto del viaje anterior: se cobra, vuelva
+//      o no el remolcador a Buenos Aires.
+//   b. Mismo buque madre (mas de un alijador): se cobra solo en el primer
+//      operativo, no en los siguientes, siempre que los NOR sean en directa
+//      continuacion.
+//   c. Con un bache en el medio —el NOR no se tiende a continuacion sino el dia
+//      siguiente o mas— vuelve a aplicar.
+//
+// "Dia siguiente o mas" se lee como calendario: si el viaje empieza un dia
+// posterior al del fin del anterior, hay bache. Si empieza el mismo dia, o
+// antes, es continuacion. Sin viaje anterior es el primero y se cobra.
+function mismo(a: string | null | undefined, b: string | null | undefined) {
+  return (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
+}
+
+function reglaMobDemob(
+  previa: { buque_madre: string | null; cliente_final: string | null; fecha_fin: string | null } | null,
+  buqueMadre: string,
+  cliente: string,
+  inicio: string
+): { cobra: boolean; motivo: string } {
+  if (!previa || !previa.fecha_fin) {
+    return { cobra: true, motivo: "Es el primer viaje del proyecto." };
+  }
+  if (!buqueMadre.trim() || !inicio) {
+    return {
+      cobra: true,
+      motivo: "Completa el buque madre y la fecha desde para aplicar la regla.",
+    };
+  }
+  if (!mismo(previa.buque_madre, buqueMadre) || !mismo(previa.cliente_final, cliente)) {
+    return {
+      cobra: true,
+      motivo: "Cambia el buque madre o el cliente respecto del viaje anterior (regla a).",
+    };
+  }
+  const finDelAnterior = aInputLocal(previa.fecha_fin).slice(0, 10);
+  if (inicio.slice(0, 10) > finDelAnterior) {
+    return {
+      cobra: true,
+      motivo: "Mismo buque madre, pero hay un bache respecto del viaje anterior (regla c).",
+    };
+  }
+  return {
+    cobra: false,
+    motivo: "Mismo buque madre, en directa continuacion del viaje anterior (regla b).",
+  };
+}
+
 const plata = (moneda: Moneda, valor: number) =>
   new Intl.NumberFormat("es-AR", {
     style: "currency",
@@ -72,10 +124,13 @@ export default function OperacionForm({
   tarifas = [],
   nroQueSigue,
   zonas = [],
+  previa = null,
 }: {
   action: (formData: FormData) => void;
   proyecto: Proyecto;
   operacion?: Operacion;
+  // El viaje anterior del proyecto, solo para Service Management al crear.
+  previa?: { buque_madre: string | null; cliente_final: string | null; fecha_fin: string | null } | null;
   // Editando una salida son las suyas; creandola, las del proyecto, que se
   // usan como punto de partida.
   tarifas?: MontoDeTarifa[];
@@ -114,11 +169,25 @@ export default function OperacionForm({
     Object.entries(montos).map(([c, v]) => [c, Number(v) || 0])
   ) as Partial<Record<Concepto, number>>;
 
-  const valor = calcularValor(tipo, montosNumericos, dias);
-  const desglose = desgloseValor(tipo, montosNumericos, dias);
+  // SERVICE MANAGEMENT: el viaje se carga sin pasar por "Tarifas y
+  // condiciones". Tipo, moneda, IVA y tarifas son siempre los del proyecto, y
+  // la unica decision por viaje es si se cobra la mob/demob, que sale de la
+  // regla acordada con el cliente (ver reglaMobDemob). Solo al crear: una
+  // salida ya cargada se corrige con todos los casilleros a la vista.
+  const esServices = !operacion && proyecto.estructura_tarifaria === "dia_garantizado";
+  const regla = esServices
+    ? reglaMobDemob(previa, buqueMadre, cliente, inicio)
+    : { cobra: true, motivo: "" };
+
+  const montosEfectivos: Partial<Record<Concepto, number>> = esServices && !regla.cobra
+    ? { ...montosNumericos, movilizacion: 0, desmovilizacion: 0 }
+    : montosNumericos;
+
+  const valor = calcularValor(tipo, montosEfectivos, dias);
+  const desglose = desgloseValor(tipo, montosEfectivos, dias);
   // Lo que se le paga al broker por esta salida. Aparte del valor: uno entra y
   // el otro sale (0024).
-  const comision = comisionTotal(tipo, montosNumericos, dias);
+  const comision = comisionTotal(tipo, montosEfectivos, dias);
 
   const sugerido = nombreSugerido(cliente, inicio, buqueMadre);
   const nombreFinal = nombreAMano || !sugerido ? nombre : sugerido;
@@ -135,6 +204,7 @@ export default function OperacionForm({
             opera en Alfa, en Delta o en KM 171. */}
         <ZonaPicker
           zonas={zonas}
+          libre
           zonaId={operacion?.zona_id}
           label="Zona"
           ayuda="Donde se hizo esta salida"
@@ -290,6 +360,40 @@ export default function OperacionForm({
 
       {/* Lo constante, que baja del proyecto. Al final para que no compita con
           los siete casilleros de arriba. */}
+      {esServices ? (
+        <>
+          <div className="form-section">Condiciones del viaje</div>
+          {/* Lo constante viaja escondido: el servidor lo lee igual que si
+              estuviera en pantalla. La mob/demob va ya resuelta por la regla. */}
+          <input type="hidden" name="estructura_tarifaria" value={tipo} />
+          <input type="hidden" name="moneda" value={moneda} />
+          <input type="hidden" name="iva" value={proyecto.iva ?? "21"} />
+          {campos.map((c) => (
+            <span key={c.concepto}>
+              <input type="hidden" name="tarifa_concepto" value={c.concepto} />
+              <input type="hidden" name="tarifa_unidad" value={c.unidad} />
+              <input type="hidden" name="tarifa_detalle" value="" />
+              <input
+                type="hidden"
+                name="tarifa_monto"
+                value={String(montosEfectivos[c.concepto] ?? 0)}
+              />
+            </span>
+          ))}
+          <div className={`info-box mb16${regla.cobra ? "" : " accent"}`}>
+            <strong>
+              Mobilization y demobilization: {regla.cobra ? "se cobran" : "no se cobran"}.
+            </strong>{" "}
+            {regla.motivo}
+            <div className="text-muted">
+              Dia garantizado, {moneda}, {proyecto.iva === "exento" ? "exento de IVA" : "con IVA"}:
+              las condiciones y tarifas del proyecto. Si hay que cambiarlas, se hace
+              despues desde la salida.
+            </div>
+          </div>
+        </>
+      ) : (
+        <>
       <div className="form-section">Tarifas y condiciones</div>
       <div className="fg mb16">
         <span className="hint">
@@ -370,6 +474,8 @@ export default function OperacionForm({
           </div>
         )}
       </div>
+        </>
+      )}
 
       <div className="form-section">Comentarios</div>
       <div className="fg">

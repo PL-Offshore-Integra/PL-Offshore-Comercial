@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import ZonaTipeable from "@/components/ZonaTipeable";
 import { etiquetaTipoZona, TIPOS_ZONA, type Zona } from "@/lib/types";
 
 // Donde se hace el trabajo, elegido del maestro de zonas (0025).
@@ -26,11 +27,16 @@ export default function ZonaPicker({
   zonaId,
   label = "Zona del trabajo",
   ayuda,
+  libre = false,
 }: {
   zonas: Zona[];
   zonaId?: string | null;
   label?: string;
   ayuda?: string;
+  // Texto libre con sugerencias, en vez del desplegable. Para la salida, donde
+  // la zona cambia viaje a viaje y elegir de una lista es mas lento que
+  // escribirla: se ofrece lo que ya existe pero no se obliga a elegirlo.
+  libre?: boolean;
 }) {
   const [zona, setZona] = useState(zonaId ?? "");
   const nueva = zona === "nueva";
@@ -44,6 +50,10 @@ export default function ZonaPicker({
     ...t,
     items: zonas.filter((z) => z.tipo === t.id),
   })).filter((g) => g.items.length > 0);
+
+  if (libre) {
+    return <ZonaTipeable zonas={zonas} zonaId={zonaId} label={label} ayuda={ayuda} />;
+  }
 
   return (
     <>

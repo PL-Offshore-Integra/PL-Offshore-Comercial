@@ -61,6 +61,11 @@ function fields(formData: FormData) {
     // El alcance en una linea para el track record, en los dos idiomas (0031).
     scope_es: str(formData, "scope_es"),
     scope_en: str(formData, "scope_en"),
+    // Cabecera del hire statement (0048).
+    cp_fecha: str(formData, "cp_fecha"),
+    charter_party: str(formData, "charter_party"),
+    consideraciones_especiales: str(formData, "consideraciones_especiales"),
+    hire_condicion: str(formData, "hire_condicion"),
     // `alcance` no esta: el casillero salio del formulario en 0026 —repetia lo
     // que ya dice la descripcion— y la columna se deja con lo que tenga.
     // Mandarla igual borraria lo que hay en las filas viejas.

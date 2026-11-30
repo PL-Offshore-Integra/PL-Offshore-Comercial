@@ -80,7 +80,12 @@ const SECCIONES: Record<string, { grupo: string; titulo: string; sub: string }> 
   "/broker": {
     grupo: "Comercial",
     titulo: "Broker PL",
-    sub: "El tonelaje que se puede ofrecer y la lista a la que se le ofrece.",
+    sub: "Lo que se factura, lo que se reparte con los socios y lo que se les debe.",
+  },
+  "/broker/resultado": {
+    grupo: "Comercial",
+    titulo: "Broker PL · Resultado",
+    sub: "El brokeraje devengado mes a mes y lo que se le debe a cada socio.",
   },
   "/broker/tonelaje": {
     grupo: "Comercial",
@@ -125,6 +130,13 @@ function seccionFor(pathname: string) {
       sub: "El trabajo concreto, con sus fechas, su buque y su tarifa.",
     };
   }
+  if (pathname.endsWith("/hire-statement/nuevo")) {
+    return {
+      grupo: "Comercial",
+      titulo: "Nuevo hire statement",
+      sub: "El hire y, si va, lo demas que se le cobra al cliente.",
+    };
+  }
   if (pathname.endsWith("/calculo")) {
     return {
       grupo: "Comercial",
@@ -147,6 +159,13 @@ function seccionFor(pathname: string) {
   }
   if (pathname.startsWith("/plantillas/")) {
     return { grupo: "Maestros", titulo: "Plantilla", sub: "" };
+  }
+  if (pathname === "/facturacion/por-mes") {
+    return {
+      grupo: "Comercial",
+      titulo: "Facturacion por buque y mes",
+      sub: "Cuanto produjo cada buque mes a mes, y cuanto de eso entro.",
+    };
   }
   if (pathname === "/facturacion/nueva") {
     return {
@@ -367,6 +386,9 @@ export default function Shell({
               )}
               {pathname === "/facturacion" && (
                 <div className="pagehead-actions">
+                  <Link href="/facturacion/por-mes" className="btn btn-ghost">
+                    Por buque y mes
+                  </Link>
                   <Link href="/facturacion/nueva" className="btn btn-amarillo">
                     Nueva factura
                   </Link>

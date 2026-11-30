@@ -51,6 +51,35 @@ export async function resolverZona(
   supabase: Awaited<ReturnType<typeof createClient>>,
   formData: FormData
 ): Promise<{ zona_id: string | null }> {
+  // Zona tipeada (la salida, ver ZonaPicker `libre`): si existe se reusa y si
+  // no se crea sin coordenadas, con el tipo que se haya elegido en el cuadro
+  // "Crear zona" o, si nadie dijo que es, como "otro".
+  const tipeada = formData.get("zona_texto");
+  if (typeof tipeada === "string") {
+    const nombre = tipeada.trim();
+    if (!nombre) return { zona_id: null };
+
+    const { data: existente } = await supabase
+      .from("zonas")
+      .select("id")
+      .ilike("nombre", nombre.replace(/[\\%_]/g, "\\$&"))
+      .maybeSingle();
+    if (existente) return { zona_id: existente.id };
+
+    const { data, error } = await supabase
+      .from("zonas")
+      .insert({
+        nombre,
+        tipo: TIPOS_ZONA.some((t) => t.id === formData.get("zona_nueva_tipo"))
+          ? (formData.get("zona_nueva_tipo") as Zona["tipo"])
+          : "otro",
+      })
+      .select("id")
+      .single();
+    if (error) throw new Error(`No se pudo crear el lugar: ${error.message}`);
+    return { zona_id: data.id };
+  }
+
   const elegida = formData.get("zona_id");
   const zonaId = typeof elegida === "string" && elegida.trim() !== "" ? elegida.trim() : null;
   if (zonaId !== "nueva") return { zona_id: zonaId };
