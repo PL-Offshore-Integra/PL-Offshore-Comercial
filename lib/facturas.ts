@@ -172,8 +172,12 @@ export type PendienteDeFacturar<T> = {
   pendiente: number;
 };
 
+//
+// Las salidas planificadas no cuentan: todavia no pasaron, asi que no hay nada
+// que facturar. Es el mismo criterio en el grafico, en Facturacion y en "Para
+// hoy"; si cada pantalla decidiera por su lado, los totales no cerrarian.
 export function pendienteDeFacturar<
-  T extends { id: string; valor: number | string; moneda: Moneda },
+  T extends { id: string; valor: number | string; moneda: Moneda; estado?: string },
 >(salidas: T[], facturas: FacturaListada[]): PendienteDeFacturar<T>[] {
   const facturadoPorSalida = new Map<string, number>();
   for (const f of facturas) {
@@ -185,6 +189,7 @@ export function pendienteDeFacturar<
   }
 
   return salidas
+    .filter((salida) => salida.estado !== "planificada")
     .map((salida) => {
       const valor = Number(salida.valor ?? 0);
       const facturado = facturadoPorSalida.get(salida.id) ?? 0;
