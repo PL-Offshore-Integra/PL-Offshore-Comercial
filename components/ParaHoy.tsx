@@ -5,7 +5,12 @@ import AlertasBroker from "@/components/AlertasBroker";
 import { alertasDeBroker, type ProyectoBroker } from "@/lib/alertaBroker";
 import { fechaLegible } from "@/lib/fechas";
 import type { EstadoDeCobranza } from "@/lib/facturas";
-import { sumarPorMoneda, type ParaHoy as Datos } from "@/lib/paraHoy";
+import {
+  DIAS_FRIA,
+  sumarPorMoneda,
+  type OportunidadFria,
+  type ParaHoy as Datos,
+} from "@/lib/paraHoy";
 import { netoDeFactura, type Moneda } from "@/lib/types";
 
 const plata = (moneda: Moneda | string, valor: number) =>
@@ -26,16 +31,23 @@ export default function ParaHoy({
   proyectosBroker,
   hoy,
   alElegir,
+  frias = [],
 }: {
   datos: Datos;
   proyectosBroker: ProyectoBroker[];
   hoy: string;
   // Tocar el titulo de una lista filtra el tablero por ese estado.
   alElegir: (estado: EstadoDeCobranza) => void;
+  // Oportunidades en curso sin contacto hace mas de DIAS_FRIA dias.
+  frias?: OportunidadFria[];
 }) {
   const { vencidas, paraFacturar, enCurso, esperando } = datos;
   const alertasBroker = alertasDeBroker(proyectosBroker, hoy);
-  const todoAlDia = vencidas.length === 0 && paraFacturar.length === 0 && alertasBroker.length === 0;
+  const todoAlDia =
+    vencidas.length === 0 &&
+    paraFacturar.length === 0 &&
+    alertasBroker.length === 0 &&
+    frias.length === 0;
 
   return (
     <div className="card mb16">
@@ -115,7 +127,7 @@ export default function ParaHoy({
                 </tr>
               </thead>
               <tbody>
-                {paraFacturar.map(({ pendiente: p, desdeFin }) => (
+                {paraFacturar.map(({ pendiente: p, desdeFin, consultar }) => (
                   <tr key={p.salida.id}>
                     <td className="text-mono cel-nro">{p.salida.nro_operacion ?? "-"}</td>
                     <td className="cel-compania">{p.salida.nombre}</td>
@@ -133,8 +145,13 @@ export default function ParaHoy({
                       <Link
                         href={`/facturacion/nueva?proyecto=${p.salida.proyecto_id}&operacion=${p.salida.id}`}
                         className="btn btn-amarillo btn-sm"
+                        title={
+                          consultar
+                            ? "Cumplidos los dias de espera: consultale al cliente si se puede facturar"
+                            : undefined
+                        }
                       >
-                        Facturar
+                        {consultar ? "Consultar al cliente" : "Facturar"}
                       </Link>
                     </td>
                   </tr>
@@ -152,6 +169,39 @@ export default function ParaHoy({
             <span className="ver-detalle">Ir a Broker</span>
           </Link>
           <AlertasBroker proyectos={proyectosBroker} hoy={hoy} conBoton />
+        </>
+      )}
+
+      {frias.length > 0 && (
+        <>
+          <Link href="/oportunidades" className="form-section titulo-tocable">
+            Oportunidades sin contacto hace mas de {DIAS_FRIA} dias · {frias.length}
+            <span className="ver-detalle">Ir a Oportunidades</span>
+          </Link>
+          <div className="table-wrap">
+            <table className="tabla-lista">
+              <thead>
+                <tr>
+                  <th>Nro</th>
+                  <th>Cliente</th>
+                  <th>Ultimo contacto</th>
+                  <th>Sin contacto</th>
+                </tr>
+              </thead>
+              <tbody>
+                {frias.map((o) => (
+                  <tr key={o.id}>
+                    <td className="text-mono cel-nro">{o.nro ?? "-"}</td>
+                    <td className="cel-compania">{o.compania ?? "—"}</td>
+                    <td className="text-mono">{fechaLegible(o.ultimoContacto)}</td>
+                    <td className="text-mono">
+                      <strong style={{ color: "var(--danger)" }}>{dias(o.dias)}</strong>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </>
       )}
 

@@ -13,7 +13,7 @@ import {
   type EstadoDeCobranza,
 } from "@/lib/facturas";
 import { fechaConHoraSiTiene, fechaLegible } from "@/lib/fechas";
-import type { ParaHoy as DatosParaHoy } from "@/lib/paraHoy";
+import { oportunidadesFrias, type ParaHoy as DatosParaHoy } from "@/lib/paraHoy";
 import type { ProyectoBroker } from "@/lib/alertaBroker";
 import {
   CONTRATACIONES,
@@ -453,7 +453,13 @@ export default function Tablero({
       {/* Con un color elegido se esta mirando el detalle: las filas tienen que
           quedar pegadas al grafico, sin el bloque de en medio. */}
       {estado === null && (
-        <ParaHoy datos={paraHoy} proyectosBroker={proyectosBroker} hoy={hoy} alElegir={setEstado} />
+        <ParaHoy
+          datos={paraHoy}
+          proyectosBroker={proyectosBroker}
+          hoy={hoy}
+          alElegir={setEstado}
+          frias={oportunidadesFrias(enCurso, hoy)}
+        />
       )}
 
       {/* ── OPORTUNIDADES ── */}

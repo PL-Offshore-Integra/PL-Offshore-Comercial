@@ -32,6 +32,9 @@ export type ParaFacturar = {
   pendiente: PendienteDeFacturar<Operacion>;
   // Dias desde que termino la salida, o null si no tiene fecha de fin.
   desdeFin: number | null;
+  // El cliente tiene dias de espera (Service Management, 90): cumplidos, lo que
+  // toca es consultarle si se puede facturar, no facturar directamente.
+  consultar: boolean;
 };
 
 export type ParaHoy = {
@@ -89,6 +92,7 @@ export function calcularParaHoy(
     .map((e) => ({
       pendiente: e.pendiente,
       desdeFin: e.pendiente.salida.fecha_fin ? diasEntre(e.pendiente.salida.fecha_fin, hoy) : null,
+      consultar: e.habilitaEl !== null,
     }))
     // Lo mas viejo primero; lo que no tiene fecha de fin, al final.
     .sort((a, b) => (b.desdeFin ?? -1) - (a.desdeFin ?? -1));
@@ -99,6 +103,45 @@ export function calcularParaHoy(
     enCurso,
     esperando: esperas.filter((e) => !e.habilitado).length,
   };
+}
+
+// Una oportunidad en curso que lleva mas de DIAS_FRIA dias sin contacto se
+// enfria: es lo que el comercial tiene que retomar hoy.
+export const DIAS_FRIA = 30;
+
+export type OportunidadFria = {
+  id: string;
+  nro: string | null;
+  compania: string | null;
+  ultimoContacto: string;
+  dias: number;
+};
+
+export function oportunidadesFrias(
+  oportunidades: {
+    id: string;
+    nro_oportunidad: string | null;
+    compania: string | null;
+    last_interacted_on: string | null;
+  }[],
+  hoy: string
+): OportunidadFria[] {
+  return oportunidades
+    .flatMap((o) => {
+      const dias = diasEntre(o.last_interacted_on, hoy);
+      // Sin fecha de contacto no se puede decir cuanto lleva frio.
+      if (!o.last_interacted_on || dias === null || dias <= DIAS_FRIA) return [];
+      return [
+        {
+          id: o.id,
+          nro: o.nro_oportunidad,
+          compania: o.compania,
+          ultimoContacto: o.last_interacted_on,
+          dias,
+        },
+      ];
+    })
+    .sort((a, b) => b.dias - a.dias);
 }
 
 // Suma por moneda: nunca se mezclan dolares con pesos.
