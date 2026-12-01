@@ -13,7 +13,7 @@ import {
   type EstadoDeCobranza,
 } from "@/lib/facturas";
 import { diasEntre, fechaConHoraSiTiene, fechaLegible } from "@/lib/fechas";
-import { oportunidadesFrias, type ParaHoy as DatosParaHoy } from "@/lib/paraHoy";
+import { calcularParaHoy, oportunidadesFrias } from "@/lib/paraHoy";
 import type { ProyectoBroker } from "@/lib/alertaBroker";
 import {
   CONTRATACIONES,
@@ -80,7 +80,7 @@ export default function Tablero({
   facturas,
   salidas,
   hoy,
-  paraHoy,
+  empresas,
   proyectosBroker,
 }: {
   oportunidades: Oportunidad[];
@@ -91,9 +91,9 @@ export default function Tablero({
   // El dia de hoy en hora argentina, calculado en el servidor para que el
   // reloj de la maquina no cambie que esta vencido.
   hoy: string;
-  // Lo vencido y lo que falta facturar. Va justo debajo del grafico de estado
-  // de cuenta: primero se ve el panorama, despues lo que hay que hacer.
-  paraHoy: DatosParaHoy;
+  // Para armar "Para hoy" (lo vencido y lo que falta facturar) con los mismos
+  // filtros que el resto: los dias de espera de cada cliente.
+  empresas: { id: string; dias_para_facturar: number | null }[];
   proyectosBroker: ProyectoBroker[];
 }) {
   // Arranca en el año en curso: lo que se ve de entrada es del 2026. "Todos"
@@ -272,12 +272,14 @@ export default function Tablero({
   const pendientesVisibles =
     estado === null || estado === "sin_facturar" ? pendientes : [];
 
-  // Las salidas que estan corriendo ahora. No se filtran por año ni mes: una
-  // salida que arranco el año pasado y sigue en curso tiene que verse igual.
-  // Si, por buque y contratacion.
-  const salidasEnCurso = salidas.filter(
-    (s) => s.estado === "en_curso" && pasaBuque(s.buque) && pasaTipo(s.estructura_tarifaria)
-  );
+  // Lo vencido y lo que falta facturar, con los mismos filtros que todo lo
+  // demas (año, mes, buque, contratacion): año a año no se mezcla. Lo ya
+  // facturado se descuenta con TODAS las facturas.
+  const paraHoy = calcularParaHoy(fact, sal, proyectos, empresas, hoy, facturas);
+
+  // Las salidas que estan corriendo ahora, con los mismos filtros (el año es el
+  // de su fecha de inicio, igual que en el resto del tablero).
+  const salidasEnCurso = sal.filter((s) => s.estado === "en_curso");
   const enCursoPorProyecto = [
     ...salidasEnCurso.reduce((m, s) => {
       m.set(s.proyecto_id, [...(m.get(s.proyecto_id) ?? []), s]);
@@ -497,7 +499,7 @@ export default function Tablero({
               </div>
             ))}
           <span className="hint">
-            Estan en curso ahora, sea cual sea su año. Toca un proyecto para ver sus salidas.
+            Salidas en curso del periodo elegido. Toca un proyecto para ver sus salidas.
           </span>
         </div>
       )}
@@ -545,7 +547,10 @@ export default function Tablero({
       {estado === null && (
         <ParaHoy
           datos={paraHoy}
-          proyectosBroker={proyectosBroker}
+          // Las alertas de broker son del momento (falta facturar el proximo
+          // periodo): se ven en el año en curso o en "Todos", no al mirar un
+          // año pasado.
+          proyectosBroker={anio === "todos" || anio === hoy.slice(0, 4) ? proyectosBroker : []}
           hoy={hoy}
           alElegir={setEstado}
           frias={oportunidadesFrias(enCurso, hoy)}

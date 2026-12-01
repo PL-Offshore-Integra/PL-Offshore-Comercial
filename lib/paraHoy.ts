@@ -11,8 +11,10 @@ import { estadoDeFactura, type FacturaListada, type Moneda, type Operacion } fro
 //   1. Que esta vencido: facturas sin cobrar cuyo vencimiento ya paso.
 //   2. Que falta facturar: salidas ya terminadas con plata sin facturar.
 //
-// Mira Parana Logistica entera: no depende de los filtros de año o buque del
-// tablero, porque un filtro no puede esconder una factura vencida.
+// Recibe las facturas y salidas que le pasen. El tablero se las da ya
+// filtradas por año, mes, buque y contratacion: asi lo que se ve es del año
+// que se esta mirando, y año a año no se mezcla con el anterior. Con el filtro
+// en "Todos" mira Parana Logistica entera.
 //
 // Lo que NO entra, a proposito:
 //   - El brokeraje: tiene su propia alerta, que sabe de periodos de 15 dias.
@@ -54,7 +56,12 @@ export function calcularParaHoy(
   salidas: Operacion[],
   proyectos: ProyectoMin[],
   empresas: EmpresaMin[],
-  hoy: string
+  hoy: string,
+  // Todas las facturas, para descontar lo ya facturado de cada salida. Si el
+  // tablero filtra por año, `facturas` y `salidas` llegan filtradas, pero una
+  // salida de fin de año puede estar facturada al año siguiente: sin esto
+  // parecería sin facturar.
+  facturasParaDescontar: FacturaListada[] = facturas
 ): ParaHoy {
   const vencidas: Vencida[] = facturas
     .filter((f) => estadoDeFactura(f, hoy) === "vencida")
@@ -70,7 +77,7 @@ export function calcularParaHoy(
   // facturas y faltarle plata igual.
   const pendientes = pendienteDeFacturar(
     salidas.filter((o) => !esBroker(o)),
-    facturas
+    facturasParaDescontar
   );
 
   const terminadas = pendientes.filter((p) => p.salida.estado === "finalizada");

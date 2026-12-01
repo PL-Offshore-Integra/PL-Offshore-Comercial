@@ -1,7 +1,6 @@
 import Tablero from "@/components/Tablero";
 import { leerProyectosBroker } from "@/lib/alertaBrokerDatos";
 import { hoyEnArgentina } from "@/lib/fechas";
-import { calcularParaHoy } from "@/lib/paraHoy";
 import { createClient } from "@/lib/supabase/server";
 import type {
   FacturaListada,
@@ -36,15 +35,6 @@ export default async function DashboardPage() {
       supabase.from("cliente_empresas").select("id, dias_para_facturar"),
     ]);
 
-  // Lo vencido y lo que falta facturar, de toda Parana Logistica: sin filtros.
-  const paraHoy = calcularParaHoy(
-    (fact ?? []) as FacturaListada[],
-    (sal ?? []) as Operacion[],
-    (proy ?? []) as ProyectoConOperaciones[],
-    (emp ?? []) as { id: string; dias_para_facturar: number | null }[],
-    hoy
-  );
-
   return (
     <div>
       {error && (
@@ -59,7 +49,7 @@ export default async function DashboardPage() {
         facturas={(fact ?? []) as FacturaListada[]}
         salidas={(sal ?? []) as Operacion[]}
         hoy={hoy}
-        paraHoy={paraHoy}
+        empresas={(emp ?? []) as { id: string; dias_para_facturar: number | null }[]}
         proyectosBroker={proyectosBroker}
       />
     </div>
