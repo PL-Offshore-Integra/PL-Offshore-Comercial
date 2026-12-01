@@ -24,6 +24,9 @@ export type ProyectoBroker = {
   hasta: string | null;
   // USD por dia que se le factura a FIT.
   tarifa: number;
+  // Se factura por mes (del 21 al 20, por ejemplo) y no cada 15 dias, como el
+  // HF Hunter. Se deduce del periodo de la ultima factura.
+  mensual?: boolean;
 };
 
 export type AlertaBroker = {
@@ -34,8 +37,24 @@ export type AlertaBroker = {
   sinCubrir: number;
   sugeridoDesde: string;
   sugeridoHasta: string;
+  // Dias que dura el periodo sugerido.
+  sugeridoDias: number;
   sugeridoImporte: number | null;
 };
+
+// Un periodo "del dia X al dia X-1 del mes siguiente": el mes entero, como el
+// 21/09 al 20/10. Dura 28 a 31 dias, por eso no se puede sumar un numero fijo.
+export function esPeriodoMensual(desde: string, hasta: string): boolean {
+  const largo = diasEntre(desde, hasta) + 1;
+  return largo >= 28 && largo <= 31 && masDias(hasta, 1).slice(8, 10) === desde.slice(8, 10);
+}
+
+// Un mes despues de la fecha, mismo dia (o el ultimo del mes si no existe).
+function masUnMes(f: string): string {
+  const [y, m, d] = f.slice(0, 10).split("-").map(Number);
+  const ultimo = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m, Math.min(d, ultimo))).toISOString().slice(0, 10);
+}
 
 const aDia = (f: string): number => {
   const [y, m, d] = f.slice(0, 10).split("-").map(Number);
@@ -57,13 +76,18 @@ export function alertasDeBroker(proyectos: ProyectoBroker[], hoy: string): Alert
     const sinCubrir = diasEntre(p.hasta, hoy);
     if (sinCubrir <= -AVISO_DIAS) continue;
     const sugeridoDesde = masDias(p.hasta, 1);
+    const sugeridoHasta = p.mensual
+      ? masDias(masUnMes(sugeridoDesde), -1)
+      : masDias(sugeridoDesde, PERIODO_DIAS - 1);
+    const sugeridoDias = diasEntre(sugeridoDesde, sugeridoHasta) + 1;
     out.push({
       proyecto: p,
       nivel: sinCubrir > 0 ? "rojo" : "amarillo",
       sinCubrir,
       sugeridoDesde,
-      sugeridoHasta: masDias(sugeridoDesde, PERIODO_DIAS - 1),
-      sugeridoImporte: p.tarifa > 0 ? p.tarifa * PERIODO_DIAS : null,
+      sugeridoHasta,
+      sugeridoDias,
+      sugeridoImporte: p.tarifa > 0 ? p.tarifa * sugeridoDias : null,
     });
   }
   // Lo mas atrasado primero.

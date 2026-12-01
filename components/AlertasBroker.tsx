@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { fechaLegible } from "@/lib/fechas";
-import { alertasDeBroker, PERIODO_DIAS, type ProyectoBroker } from "@/lib/alertaBroker";
+import { alertasDeBroker, type ProyectoBroker } from "@/lib/alertaBroker";
 
 const usd = (v: number) =>
   new Intl.NumberFormat("es-AR", { style: "currency", currency: "USD" }).format(v);
@@ -39,7 +39,7 @@ export default function AlertasBroker({
                     ? `lo facturado llega justo hasta hoy (${fechaLegible(p.hasta)}). Manana ya queda sin cubrir.`
                     : `lo facturado llega hasta el ${fechaLegible(p.hasta)}: quedan ${diasTxt(-a.sinCubrir)} de cobertura.`}
                 <div className="hint" style={{ marginTop: 4 }}>
-                  Seria facturar el periodo {corta(a.sugeridoDesde)} → {corta(a.sugeridoHasta)} ({PERIODO_DIAS} dias)
+                  Seria facturar el periodo {corta(a.sugeridoDesde)} → {corta(a.sugeridoHasta)} ({a.sugeridoDias} dias)
                   {a.sugeridoImporte !== null && ` por ${usd(a.sugeridoImporte)}`}. Es una sugerencia por
                   continuidad; las fechas las confirmas vos.
                 </div>

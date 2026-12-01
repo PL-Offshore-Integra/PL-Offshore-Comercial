@@ -1,5 +1,5 @@
 import type { createClient } from "@/lib/supabase/server";
-import type { ProyectoBroker } from "@/lib/alertaBroker";
+import { esPeriodoMensual, type ProyectoBroker } from "@/lib/alertaBroker";
 
 type Cliente = Awaited<ReturnType<typeof createClient>>;
 
@@ -16,22 +16,28 @@ export async function leerProyectosBroker(supabase: Cliente): Promise<ProyectoBr
   if (ids.length === 0) return [];
 
   const [{ data: facts }, { data: parts }] = await Promise.all([
-    supabase.from("facturas").select("proyecto_id, periodo_hasta").in("proyecto_id", ids),
+    supabase.from("facturas").select("proyecto_id, periodo_desde, periodo_hasta").in("proyecto_id", ids),
     supabase.from("proyecto_participaciones").select("proyecto_id, usd_por_dia").in("proyecto_id", ids),
   ]);
 
-  return (proys ?? []).map((p) => ({
-    id: p.id as string,
-    nro: (p.nro_proyecto as string | null) ?? "",
-    nombre: p.nombre as string,
-    hasta:
-      (facts ?? [])
-        .filter((f) => f.proyecto_id === p.id && f.periodo_hasta)
-        .map((f) => f.periodo_hasta as string)
-        .sort()
-        .at(-1) ?? null,
-    tarifa: (parts ?? [])
-      .filter((x) => x.proyecto_id === p.id)
-      .reduce((a, x) => a + Number(x.usd_por_dia), 0),
-  }));
+  return (proys ?? []).map((p) => {
+    // La ultima factura con periodo: de ahi sale hasta donde se facturo y si
+    // el proyecto se factura por mes.
+    const ultima = (facts ?? [])
+      .filter((f) => f.proyecto_id === p.id && f.periodo_hasta)
+      .sort((a, b) => (a.periodo_hasta as string).localeCompare(b.periodo_hasta as string))
+      .at(-1);
+    return {
+      id: p.id as string,
+      nro: (p.nro_proyecto as string | null) ?? "",
+      nombre: p.nombre as string,
+      hasta: (ultima?.periodo_hasta as string | undefined) ?? null,
+      mensual: !!(
+        ultima?.periodo_desde && esPeriodoMensual(ultima.periodo_desde as string, ultima.periodo_hasta as string)
+      ),
+      tarifa: (parts ?? [])
+        .filter((x) => x.proyecto_id === p.id)
+        .reduce((a, x) => a + Number(x.usd_por_dia), 0),
+    };
+  });
 }
