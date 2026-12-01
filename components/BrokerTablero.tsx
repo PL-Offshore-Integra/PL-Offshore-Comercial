@@ -148,6 +148,21 @@ export default function BrokerTablero({
 
   const totalReparto = dev.PL + dev.MMG + dev.HF || 1;
 
+  // El ritmo: promedio de los ultimos tres meses COMPLETOS (el mes en curso no
+  // cuenta, porque todavia no corrio entero). Sale de lo devengado por mes, el
+  // mismo que muestra la tabla de abajo.
+  const mesActual = hoy.slice(0, 7);
+  const recientes = meses.filter(([mes]) => mes < mesActual).slice(-3);
+  const promedioMes = (f: (x: { PL: number; MMG: number; HF: number }) => number) =>
+    recientes.length ? recientes.reduce((a, [, x]) => a + f(x), 0) / recientes.length : null;
+  const ritmoFacturado = promedioMes((x) => x.PL + x.MMG + x.HF);
+  const ritmoPL = promedioMes((x) => x.PL);
+  const nombreMes = (mes: string) => MES[Number(mes.slice(5))];
+  const periodoRitmo =
+    recientes.length > 0
+      ? `promedio de ${recientes.map(([m]) => nombreMes(m)).join(", ")}`
+      : "todavia no hay un mes completo";
+
   return (
     <div>
       {/* El filtro: tocar un proyecto cambia todo lo de abajo. */}
@@ -179,6 +194,28 @@ export default function BrokerTablero({
         conBoton
       />
 
+      {/* Lo primero: cuanto viene facturando PL por mes y cuanto de eso se queda. */}
+      <div className="stats" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))" }}>
+        <div className="stat">
+          <div className="stat-label">PL viene facturando</div>
+          <div className="stat-value">{ritmoFacturado === null ? "—" : `${usd0(ritmoFacturado)} / mes`}</div>
+          <span className="hint">{periodoRitmo}</span>
+          <span className="hint">Acumulado: {usd0(facturado)}</span>
+        </div>
+        <div className="stat" style={{ borderColor: "var(--navy)" }}>
+          <div className="stat-label">Se queda PL</div>
+          <div className="stat-value">{ritmoPL === null ? "—" : `${usd0(ritmoPL)} / mes`}</div>
+          <span className="hint">
+            {ritmoFacturado && ritmoPL !== null
+              ? `${Math.round((ritmoPL / ritmoFacturado) * 100)}% de lo facturado`
+              : periodoRitmo}
+          </span>
+          <span className="hint">
+            Acumulado: {usd0(dev.PL)} ({Math.round((dev.PL / totalReparto) * 100)}%)
+          </span>
+        </div>
+      </div>
+
       {/* Lo que se facturo y se cobro. */}
       <div className="stats" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
         <div className="stat">
@@ -205,7 +242,7 @@ export default function BrokerTablero({
           )}
         </div>
         <div className="stat">
-          <div className="stat-label">Facturado a FIT</div>
+          <div className="stat-label">Facturado</div>
           <div className="stat-value">{usd0(facturado)}</div>
           <span className="hint">
             {ps.length === 1 ? ps[0].nro : `${ps.length} proyectos`}
