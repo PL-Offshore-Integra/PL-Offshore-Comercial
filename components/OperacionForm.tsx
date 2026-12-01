@@ -260,14 +260,18 @@ export default function OperacionForm({
             name="fecha_fin"
             value={fin}
             onChange={(e) => setFin(e.target.value)}
-            required
           />
+          <span className="hint">
+            Podes dejarla vacia mientras la salida sigue en curso y completarla cuando termine.
+          </span>
         </div>
         <div className="fg">
           <label>Duracion</label>
           <div className="dato">
             {dias === null ? (
-              <span className="text-muted">Faltan las fechas</span>
+              <span className="text-muted">
+                {inicio && !fin ? "En curso: se calcula al cargar la fecha de fin" : "Faltan las fechas"}
+              </span>
             ) : (
               <strong>{diasLegibles(dias)} dias</strong>
             )}

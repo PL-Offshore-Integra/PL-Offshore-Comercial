@@ -12,7 +12,7 @@ import {
   totalesDeCobranza,
   type EstadoDeCobranza,
 } from "@/lib/facturas";
-import { fechaConHoraSiTiene, fechaLegible } from "@/lib/fechas";
+import { diasEntre, fechaConHoraSiTiene, fechaLegible } from "@/lib/fechas";
 import { oportunidadesFrias, type ParaHoy as DatosParaHoy } from "@/lib/paraHoy";
 import type { ProyectoBroker } from "@/lib/alertaBroker";
 import {
@@ -96,8 +96,12 @@ export default function Tablero({
   paraHoy: DatosParaHoy;
   proyectosBroker: ProyectoBroker[];
 }) {
-  const [anio, setAnio] = useState("todos");
+  // Arranca en el año en curso: lo que se ve de entrada es del 2026. "Todos"
+  // sigue estando en el selector.
+  const [anio, setAnio] = useState(hoy.slice(0, 4));
   const [mes, setMes] = useState("todos");
+  // Que proyecto tiene abierta su lista de salidas en curso.
+  const [enCursoAbierto, setEnCursoAbierto] = useState<string | null>(null);
   const [buque, setBuque] = useState("todos");
   // El tipo de contratacion, para poder mirar solo lo que entra por un broker.
   const [tipo, setTipo] = useState("todos");
@@ -197,7 +201,11 @@ export default function Tablero({
   const totales = totalesDeCobranza(fact, hoy);
   // Lo que falta facturar es valor menos facturado, salida por salida: una
   // salida puede tener facturas y faltarle plata igual.
-  const pendientes = pendienteDeFacturar(sal, fact);
+  // Se descuentan TODAS las facturas, no las del filtro: una salida de fin de
+  // año puede estar facturada en el año siguiente (o al reves), y si el filtro
+  // de año escondiera esa factura, la salida pareceria sin facturar. Es el
+  // mismo criterio que usa la pantalla de Facturacion.
+  const pendientes = pendienteDeFacturar(sal, facturas);
   const sinFacturar = pendientes.map((p) => p.salida);
 
   // Las comisiones de broker de lo que esta a la vista. Se muestran solo si
@@ -264,8 +272,27 @@ export default function Tablero({
   const pendientesVisibles =
     estado === null || estado === "sin_facturar" ? pendientes : [];
 
+  // Las salidas que estan corriendo ahora. No se filtran por año ni mes: una
+  // salida que arranco el año pasado y sigue en curso tiene que verse igual.
+  // Si, por buque y contratacion.
+  const salidasEnCurso = salidas.filter(
+    (s) => s.estado === "en_curso" && pasaBuque(s.buque) && pasaTipo(s.estructura_tarifaria)
+  );
+  const enCursoPorProyecto = [
+    ...salidasEnCurso.reduce((m, s) => {
+      m.set(s.proyecto_id, [...(m.get(s.proyecto_id) ?? []), s]);
+      return m;
+    }, new Map<string, Operacion[]>()),
+  ].map(([proyectoId, lista]) => ({
+    proyectoId,
+    proyecto: proyectos.find((p) => p.id === proyectoId),
+    lista: [...lista].sort((a, b) => String(a.fecha_inicio).localeCompare(String(b.fecha_inicio))),
+  }));
+  const diasCorridos = (desde: string | null) =>
+    desde ? Math.max(0, diasEntre(desde.slice(0, 10), hoy) ?? 0) : null;
+
   const hayFiltro =
-    anio !== "todos" ||
+    anio !== hoy.slice(0, 4) ||
     mes !== "todos" ||
     buque !== "todos" ||
     tipo !== "todos" ||
@@ -356,7 +383,7 @@ export default function Tablero({
             type="button"
             className="btn btn-ghost btn-sm"
             onClick={() => {
-              setAnio("todos");
+              setAnio(hoy.slice(0, 4));
               setMes("todos");
               setBuque("todos");
               setTipo("todos");
@@ -411,6 +438,69 @@ export default function Tablero({
           </span>
         </Link>
       </div>
+
+      {/* ── SALIDAS EN CURSO ── Tocar un proyecto abre sus salidas justo abajo. */}
+      {estado === null && enCursoPorProyecto.length > 0 && (
+        <div className="card">
+          <div className="card-title">
+            <span>Salidas en curso · {salidasEnCurso.length}</span>
+          </div>
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+            {enCursoPorProyecto.map(({ proyectoId, proyecto, lista }) => (
+              <button
+                key={proyectoId}
+                type="button"
+                className={`btn btn-sm ${enCursoAbierto === proyectoId ? "btn-primary" : "btn-ghost"}`}
+                aria-pressed={enCursoAbierto === proyectoId}
+                onClick={() => setEnCursoAbierto(enCursoAbierto === proyectoId ? null : proyectoId)}
+              >
+                {proyecto?.compania ?? proyecto?.nombre ?? "Proyecto"} · {lista.length}{" "}
+                {lista.length === 1 ? "salida en curso" : "salidas en curso"}
+              </button>
+            ))}
+          </div>
+          {enCursoPorProyecto
+            .filter((g) => g.proyectoId === enCursoAbierto)
+            .map(({ proyectoId, proyecto, lista }) => (
+              <div key={proyectoId} className="table-wrap" style={{ marginTop: 12 }}>
+                <table className="tabla-lista">
+                  <thead>
+                    <tr>
+                      <th>Salida</th>
+                      <th>Buque</th>
+                      <th>Desde</th>
+                      <th>Hasta</th>
+                      <th>Dias corridos</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {lista.map((s) => {
+                      const d = diasCorridos(s.fecha_inicio);
+                      return (
+                        <tr key={s.id}>
+                          <td className="cel-compania">
+                            <Link href={`/proyectos/${proyectoId}/operaciones/${s.id}`}>
+                              {s.nro_operacion ?? "—"} · {s.nombre}
+                            </Link>
+                          </td>
+                          <td className="text-muted">{s.buque ?? proyecto?.buque ?? "—"}</td>
+                          <td className="text-mono">{fechaConHoraSiTiene(s.fecha_inicio)}</td>
+                          <td className="text-mono">
+                            {s.fecha_fin ? fechaConHoraSiTiene(s.fecha_fin) : "sin fecha de fin"}
+                          </td>
+                          <td className="text-mono">{d === null ? "—" : d}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            ))}
+          <span className="hint">
+            Estan en curso ahora, sea cual sea su año. Toca un proyecto para ver sus salidas.
+          </span>
+        </div>
+      )}
 
       {/* ── EL GRAFICO ── */}
       {graficos.map((g) => (
