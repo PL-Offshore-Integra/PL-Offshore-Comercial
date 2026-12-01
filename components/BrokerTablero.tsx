@@ -88,6 +88,10 @@ export default function BrokerTablero({
   const [elegido, setElegido] = useState<string>("todos");
   const [socioAbierto, setSocioAbierto] = useState<"MMG" | "HF" | null>(null);
   const [mesElegido, setMesElegido] = useState<string | null>(null);
+  // Lo que se toco en cada bloque: el detalle se muestra pegado a ese bloque.
+  const [ritmoAbierto, setRitmoAbierto] = useState<"facturando" | "pl" | null>(null);
+  const [cifraAbierta, setCifraAbierta] = useState<"facturado" | "cobrado" | "porcobrar" | null>(null);
+  const [repartoSel, setRepartoSel] = useState<"PL" | "MMG" | "HF" | null>(null);
 
   const ps = elegido === "todos" ? proyectos : proyectos.filter((p) => p.id === elegido);
   const suma = (f: (p: DatosProyecto) => number) => ps.reduce((a, p) => a + f(p), 0);
@@ -163,6 +167,27 @@ export default function BrokerTablero({
       ? `promedio de ${recientes.map(([m]) => nombreMes(m)).join(", ")}`
       : "todavia no hay un mes completo";
 
+  // Detalle de lo que se toca. Las facturas salen de los mismos proyectos elegidos.
+  const facturasDe = (sel: (f: DatosProyecto["facturas"][number]) => boolean) =>
+    ps
+      .flatMap((p) => p.facturas.filter(sel).map((f) => ({ ...f, proyecto: p.nro })))
+      .sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : 0));
+  const listaCifra =
+    cifraAbierta === "facturado"
+      ? facturasDe(() => true)
+      : cifraAbierta === "cobrado"
+        ? facturasDe((f) => !!f.cobro)
+        : cifraAbierta === "porcobrar"
+          ? facturasDe((f) => !f.cobro)
+          : [];
+  const tituloCifra = { facturado: "Facturas emitidas", cobrado: "Facturas cobradas", porcobrar: "Facturas sin cobrar" };
+  const totalCifra = listaCifra.reduce((a, f) => a + f.importe, 0);
+  const tarjeta = (activa: boolean) => ({
+    textAlign: "left" as const,
+    cursor: "pointer",
+    borderColor: activa ? "var(--navy)" : undefined,
+  });
+
   return (
     <div>
       {/* El filtro: tocar un proyecto cambia todo lo de abajo. */}
@@ -196,13 +221,26 @@ export default function BrokerTablero({
 
       {/* Lo primero: cuanto viene facturando PL por mes y cuanto de eso se queda. */}
       <div className="stats" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))" }}>
-        <div className="stat">
+        <button
+          type="button"
+          className="stat"
+          style={tarjeta(ritmoAbierto === "facturando")}
+          onClick={() => setRitmoAbierto(ritmoAbierto === "facturando" ? null : "facturando")}
+          aria-pressed={ritmoAbierto === "facturando"}
+        >
           <div className="stat-label">PL viene facturando</div>
           <div className="stat-value">{ritmoFacturado === null ? "—" : `${usd0(ritmoFacturado)} / mes`}</div>
           <span className="hint">{periodoRitmo}</span>
           <span className="hint">Acumulado: {usd0(facturado)}</span>
-        </div>
-        <div className="stat" style={{ borderColor: "var(--navy)" }}>
+          <span className="hint">{ritmoAbierto === "facturando" ? "Ocultar detalle" : "Ver de donde sale"}</span>
+        </button>
+        <button
+          type="button"
+          className="stat"
+          style={tarjeta(ritmoAbierto === "pl")}
+          onClick={() => setRitmoAbierto(ritmoAbierto === "pl" ? null : "pl")}
+          aria-pressed={ritmoAbierto === "pl"}
+        >
           <div className="stat-label">Se queda PL</div>
           <div className="stat-value">{ritmoPL === null ? "—" : `${usd0(ritmoPL)} / mes`}</div>
           <span className="hint">
@@ -213,8 +251,62 @@ export default function BrokerTablero({
           <span className="hint">
             Acumulado: {usd0(dev.PL)} ({Math.round((dev.PL / totalReparto) * 100)}%)
           </span>
-        </div>
+          <span className="hint">{ritmoAbierto === "pl" ? "Ocultar detalle" : "Ver de donde sale"}</span>
+        </button>
       </div>
+
+      {ritmoAbierto && (
+        <div className="card">
+          <div className="card-title">
+            <span>
+              {ritmoAbierto === "pl" ? "Lo que se queda PL" : "Lo que se facturo"} · {periodoRitmo}
+            </span>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRitmoAbierto(null)}>
+              Cerrar
+            </button>
+          </div>
+          <div className="table-wrap">
+            <table className="tabla-lista">
+              <thead>
+                <tr>
+                  <th>Mes</th>
+                  <th>Proyecto</th>
+                  <th style={{ textAlign: "right" }}>{ritmoAbierto === "pl" ? "Se queda PL" : "Devengado del mes"}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {recientes.flatMap(([mes]) =>
+                  ps.flatMap((p) => {
+                    const m = p.meses.find((y) => y.mes === mes);
+                    if (!m) return [];
+                    const v = ritmoAbierto === "pl" ? m.PL : m.PL + m.MMG + m.HF;
+                    return [
+                      <tr key={mes + p.id}>
+                        <td>{nombreMes(mes)} {mes.slice(0, 4)}</td>
+                        <td>{p.nro} · {p.nombre.replace("Broker FIT · ", "")}</td>
+                        <td className="text-mono cel-valor" style={{ textAlign: "right" }}>{usd(v)}</td>
+                      </tr>,
+                    ];
+                  })
+                )}
+              </tbody>
+              <tfoot>
+                <tr className="fila-total">
+                  <td>Promedio mensual</td>
+                  <td />
+                  <td className="text-mono cel-valor" style={{ textAlign: "right" }}>
+                    <strong>{usd((ritmoAbierto === "pl" ? ritmoPL : ritmoFacturado) ?? 0)}</strong>
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+          <span className="hint">
+            Es la suma de los tres meses completos dividida por {recientes.length || 1}. Los meses se
+            reparten por dias de servicio (igual que la tabla de abajo); el mes en curso no cuenta.
+          </span>
+        </div>
+      )}
 
       {/* Lo que se facturo y se cobro. */}
       <div className="stats" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
@@ -241,29 +333,103 @@ export default function BrokerTablero({
               })
           )}
         </div>
-        <div className="stat">
+        <button
+          type="button"
+          className="stat"
+          style={tarjeta(cifraAbierta === "facturado")}
+          onClick={() => setCifraAbierta(cifraAbierta === "facturado" ? null : "facturado")}
+          aria-pressed={cifraAbierta === "facturado"}
+        >
           <div className="stat-label">Facturado</div>
           <div className="stat-value">{usd0(facturado)}</div>
           <span className="hint">
             {ps.length === 1 ? ps[0].nro : `${ps.length} proyectos`}
           </span>
-        </div>
-        <div className="stat">
+          <span className="hint">{cifraAbierta === "facturado" ? "Ocultar facturas" : "Ver facturas"}</span>
+        </button>
+        <button
+          type="button"
+          className="stat"
+          style={tarjeta(cifraAbierta === "cobrado")}
+          onClick={() => setCifraAbierta(cifraAbierta === "cobrado" ? null : "cobrado")}
+          aria-pressed={cifraAbierta === "cobrado"}
+        >
           <div className="stat-label">Cobrado</div>
           <div className="stat-value">{usd0(cobrado)}</div>
           <span className="hint">{facturado > 0 ? Math.round((cobrado / facturado) * 100) : 0}% de lo facturado</span>
-        </div>
-        <div className="stat">
+          <span className="hint">{cifraAbierta === "cobrado" ? "Ocultar facturas" : "Ver facturas"}</span>
+        </button>
+        <button
+          type="button"
+          className="stat"
+          style={tarjeta(cifraAbierta === "porcobrar")}
+          onClick={() => setCifraAbierta(cifraAbierta === "porcobrar" ? null : "porcobrar")}
+          aria-pressed={cifraAbierta === "porcobrar"}
+        >
           <div className="stat-label">Por cobrar</div>
           <div className="stat-value">{usd0(facturado - cobrado)}</div>
           <span className="hint">{vencido > 0 ? `${usd0(vencido)} vencidos` : "nada vencido"}</span>
-        </div>
+          <span className="hint">{cifraAbierta === "porcobrar" ? "Ocultar facturas" : "Ver facturas"}</span>
+        </button>
       </div>
+
+      {cifraAbierta && (
+        <div className="card">
+          <div className="card-title">
+            <span>{tituloCifra[cifraAbierta]} ({listaCifra.length})</span>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setCifraAbierta(null)}>
+              Cerrar
+            </button>
+          </div>
+          <div className="table-wrap">
+            <table className="tabla-lista">
+              <thead>
+                <tr>
+                  <th>Factura</th>
+                  <th>Proyecto</th>
+                  <th>Emision</th>
+                  <th>Cobro</th>
+                  <th style={{ textAlign: "right" }}>Importe</th>
+                </tr>
+              </thead>
+              <tbody>
+                {listaCifra.map((f) => (
+                  <tr key={f.id}>
+                    <td className="text-mono cel-nro">
+                      <Link href={`/facturacion/${f.id}`}>{f.nro ?? "sin nro"}</Link>
+                    </td>
+                    <td className="text-mono">{f.proyecto}</td>
+                    <td className="text-mono">{fechaLegible(f.fecha)}</td>
+                    <td className="text-mono">{f.cobro ? fechaLegible(f.cobro) : "—"}</td>
+                    <td className="text-mono cel-valor" style={{ textAlign: "right" }}>{usd(f.importe)}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="fila-total">
+                  <td>Total</td>
+                  <td />
+                  <td />
+                  <td />
+                  <td className="text-mono cel-valor" style={{ textAlign: "right" }}>
+                    <strong>{usd(totalCifra)}</strong>
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+      )}
 
       {/* Como se reparte lo facturado. */}
       <div className="card">
         <div className="card-title">
           <span>Como se reparte lo facturado</span>
+          {repartoSel && (
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRepartoSel(null)}>
+              Quitar seleccion
+            </button>
+          )}
         </div>
         <div className="barra-pista" style={{ height: 34 }}>
           {(["PL", "MMG", "HF"] as const).map((k) =>
@@ -271,7 +437,22 @@ export default function BrokerTablero({
               <div
                 key={k}
                 className="barra-seg"
-                style={{ width: `${(dev[k] / totalReparto) * 100}%`, background: COLOR[k] }}
+                role="button"
+                tabIndex={0}
+                aria-pressed={repartoSel === k}
+                onClick={() => setRepartoSel(repartoSel === k ? null : k)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setRepartoSel(repartoSel === k ? null : k);
+                  }
+                }}
+                style={{
+                  width: `${(dev[k] / totalReparto) * 100}%`,
+                  background: COLOR[k],
+                  cursor: "pointer",
+                  opacity: repartoSel && repartoSel !== k ? 0.35 : 1,
+                }}
                 title={`${k}: ${usd(dev[k])}`}
               >
                 <span
@@ -287,7 +468,11 @@ export default function BrokerTablero({
         <div className="hint" style={{ display: "flex", gap: 16, marginTop: 8 }}>
           {(["PL", "MMG", "HF"] as const).map((k) =>
             dev[k] > 0 ? (
-              <span key={k}>
+              <span
+                key={k}
+                style={{ cursor: "pointer", opacity: repartoSel && repartoSel !== k ? 0.5 : 1 }}
+                onClick={() => setRepartoSel(repartoSel === k ? null : k)}
+              >
                 <span
                   style={{ display: "inline-block", width: 10, height: 10, background: COLOR[k], marginRight: 4 }}
                 />
@@ -296,6 +481,48 @@ export default function BrokerTablero({
             ) : null
           )}
         </div>
+        {repartoSel && (
+          <div className="table-wrap" style={{ marginTop: 12 }}>
+            <table className="tabla-lista">
+              <thead>
+                <tr>
+                  <th>Proyecto</th>
+                  <th style={{ textAlign: "right" }}>
+                    {repartoSel === "PL" ? "Se queda PL" : repartoSel}
+                  </th>
+                  <th style={{ textAlign: "right" }}>% de lo facturado</th>
+                </tr>
+              </thead>
+              <tbody>
+                {ps
+                  .filter((p) => p.devengado[repartoSel] > 0)
+                  .map((p) => {
+                    const tot = p.devengado.PL + p.devengado.MMG + p.devengado.HF || 1;
+                    return (
+                      <tr key={p.id}>
+                        <td>{p.nro} · {p.nombre.replace("Broker FIT · ", "")}</td>
+                        <td className="text-mono cel-valor" style={{ textAlign: "right" }}>{usd(p.devengado[repartoSel])}</td>
+                        <td className="text-mono" style={{ textAlign: "right" }}>
+                          {Math.round((p.devengado[repartoSel] / tot) * 100)}%
+                        </td>
+                      </tr>
+                    );
+                  })}
+              </tbody>
+              <tfoot>
+                <tr className="fila-total">
+                  <td>Total</td>
+                  <td className="text-mono cel-valor" style={{ textAlign: "right" }}>
+                    <strong>{usd(dev[repartoSel])}</strong>
+                  </td>
+                  <td className="text-mono" style={{ textAlign: "right" }}>
+                    {Math.round((dev[repartoSel] / totalReparto) * 100)}%
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        )}
       </div>
 
       {/* Los socios: cuanto les corresponde, cuanto se les pago, cuanto se les debe. */}
