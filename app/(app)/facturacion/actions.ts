@@ -67,8 +67,19 @@ function fields(formData: FormData) {
     throw new Error("La comision no puede ser mayor que el importe de la factura.");
   }
 
+  const periodoDesde = str(formData, "periodo_desde");
+  const periodoHasta = str(formData, "periodo_hasta");
+  if ((periodoDesde === null) !== (periodoHasta === null)) {
+    throw new Error("El periodo necesita las dos fechas, desde y hasta, o ninguna.");
+  }
+  if (periodoDesde && periodoHasta && periodoHasta < periodoDesde) {
+    throw new Error("El periodo termina antes de empezar.");
+  }
+
   return {
     operacion_id: str(formData, "operacion_id"),
+    periodo_desde: periodoDesde,
+    periodo_hasta: periodoHasta,
     nro_factura: str(formData, "nro_factura"),
     empresa_facturadora: empresaValida(str(formData, "empresa_facturadora")),
 

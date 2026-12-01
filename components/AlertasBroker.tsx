@@ -45,7 +45,12 @@ export default function AlertasBroker({
                 </div>
               </div>
               {conBoton && (
-                <Link href={`/facturacion/nueva?proyecto=${p.id}`} className="btn btn-amarillo btn-sm">
+                <Link
+                  href={`/facturacion/nueva?proyecto=${p.id}&desde=${a.sugeridoDesde}&hasta=${a.sugeridoHasta}${
+                    a.sugeridoImporte !== null ? `&importe=${a.sugeridoImporte}` : ""
+                  }`}
+                  className="btn btn-amarillo btn-sm"
+                >
                   Facturar
                 </Link>
               )}

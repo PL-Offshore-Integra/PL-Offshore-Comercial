@@ -50,6 +50,7 @@ export default function FacturaForm({
   diasDePago,
   volverA = "facturacion",
   operacionInicial,
+  sugerida,
 }: {
   action: (formData: FormData) => void;
   proyecto: Proyecto;
@@ -61,6 +62,9 @@ export default function FacturaForm({
   // Se llega desde "Pendiente de facturar" con la salida ya decidida: el
   // formulario nace con sus numeros puestos, como si la hubieran elegido.
   operacionInicial?: string | null;
+  // Se llega desde la alerta del broker: el periodo y el importe que sugiere
+  // por continuidad, ya puestos. Se pueden pisar.
+  sugerida?: { desde: string | null; hasta: string | null; importe: string | null } | null;
 }) {
   const hoy = new Date().toISOString().slice(0, 10);
 
@@ -74,8 +78,28 @@ export default function FacturaForm({
     factura?.operacion_id ?? inicial?.id ?? ""
   );
   const [importe, setImporte] = useState(
-    factura ? String(factura.importe) : inicial ? String(inicial.valor) : ""
+    factura
+      ? String(factura.importe)
+      : inicial
+        ? String(inicial.valor)
+        : (sugerida?.importe ?? "")
   );
+  const [periodoDesde, setPeriodoDesde] = useState(
+    factura?.periodo_desde ?? sugerida?.desde ?? ""
+  );
+  const [periodoHasta, setPeriodoHasta] = useState(
+    factura?.periodo_hasta ?? sugerida?.hasta ?? ""
+  );
+  // El periodo importa en lo que se factura por tiempo: brokeraje y charter.
+  // En el resto no se muestra, salvo que la factura ya lo tenga.
+  const pidePeriodo =
+    proyecto.estructura_tarifaria === "broker" ||
+    proyecto.estructura_tarifaria === "time_charter" ||
+    periodoDesde !== "" ||
+    periodoHasta !== "";
+  const periodoInvertido =
+    periodoDesde !== "" && periodoHasta !== "" && periodoHasta < periodoDesde;
+  const periodoIncompleto = (periodoDesde === "") !== (periodoHasta === "");
   const [comision, setComision] = useState(
     factura ? String(factura.comision) : inicial ? String(inicial.comision_total) : ""
   );
@@ -241,6 +265,42 @@ export default function FacturaForm({
           </span>
         </div>
       </div>
+
+      {pidePeriodo && (
+        <>
+          <div className="form-section">Periodo que cubre</div>
+          <div className="form-grid">
+            <div className="fg">
+              <label>Periodo desde</label>
+              <input
+                type="date"
+                name="periodo_desde"
+                value={periodoDesde}
+                onChange={(e) => setPeriodoDesde(e.target.value)}
+              />
+            </div>
+            <div className="fg">
+              <label>Periodo hasta</label>
+              <input
+                type="date"
+                name="periodo_hasta"
+                value={periodoHasta}
+                onChange={(e) => setPeriodoHasta(e.target.value)}
+              />
+              <span className="hint">
+                De aca sale hasta cuando esta facturado: apaga la alerta del broker.
+              </span>
+            </div>
+          </div>
+          {(periodoInvertido || periodoIncompleto) && (
+            <div className="info-box warn mb16">
+              {periodoInvertido
+                ? "El periodo termina antes de empezar."
+                : "Cargá las dos fechas del periodo, o dejá las dos vacías."}
+            </div>
+          )}
+        </>
+      )}
 
       <div className="form-section">Importes</div>
       <div className="form-grid">

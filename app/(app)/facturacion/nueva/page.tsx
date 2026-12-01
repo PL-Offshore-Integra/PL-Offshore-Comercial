@@ -22,9 +22,29 @@ const plata = (moneda: string, valor: number) =>
 export default async function NuevaFacturaPage({
   searchParams,
 }: {
-  searchParams: Promise<{ proyecto?: string; operacion?: string; volver?: string }>;
+  searchParams: Promise<{
+    proyecto?: string;
+    operacion?: string;
+    volver?: string;
+    desde?: string;
+    hasta?: string;
+    importe?: string;
+  }>;
 }) {
-  const { proyecto: proyectoId, operacion: operacionId, volver } = await searchParams;
+  const {
+    proyecto: proyectoId,
+    operacion: operacionId,
+    volver,
+    desde,
+    hasta,
+    importe,
+  } = await searchParams;
+  const esFecha = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
+  const esMonto = (v?: string) => (v && /^\d+(\.\d{1,2})?$/.test(v) ? v : null);
+  const sugerida =
+    esFecha(desde) || esFecha(hasta) || esMonto(importe)
+      ? { desde: esFecha(desde), hasta: esFecha(hasta), importe: esMonto(importe) }
+      : null;
   const supabase = await createClient();
 
   if (!proyectoId) {
@@ -176,6 +196,7 @@ export default async function NuevaFacturaPage({
         diasDePago={diasDePago}
         volverA={volver === "proyecto" ? "proyecto" : "facturacion"}
         operacionInicial={elegida?.id ?? null}
+        sugerida={sugerida}
       />
     </div>
   );
