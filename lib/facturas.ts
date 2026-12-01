@@ -1,4 +1,4 @@
-import { diasEntre, sumarDias } from "@/lib/fechas";
+import { diasEntre, hoyEnArgentina, sumarDias } from "@/lib/fechas";
 import {
   estadoDeFactura,
   netoDeFactura,
@@ -176,9 +176,24 @@ export type PendienteDeFacturar<T> = {
 // Las salidas planificadas no cuentan: todavia no pasaron, asi que no hay nada
 // que facturar. Es el mismo criterio en el grafico, en Facturacion y en "Para
 // hoy"; si cada pantalla decidiera por su lado, los totales no cerrarian.
+//
+// Excepcion: un time charter se factura por adelantado (el Atlantic Dama con
+// HOC). Su periodo es plata a facturar desde el dia que arranca, este o no
+// marcado en curso: el estado es manual y nadie tiene que acordarse de cambiarlo.
 export function pendienteDeFacturar<
-  T extends { id: string; valor: number | string; moneda: Moneda; estado?: string },
->(salidas: T[], facturas: FacturaListada[]): PendienteDeFacturar<T>[] {
+  T extends {
+    id: string;
+    valor: number | string;
+    moneda: Moneda;
+    estado?: string;
+    estructura_tarifaria?: string | null;
+    fecha_inicio?: string | null;
+  },
+>(
+  salidas: T[],
+  facturas: FacturaListada[],
+  hoy: string = hoyEnArgentina()
+): PendienteDeFacturar<T>[] {
   const facturadoPorSalida = new Map<string, number>();
   for (const f of facturas) {
     if (!f.operacion_id) continue;
@@ -189,7 +204,14 @@ export function pendienteDeFacturar<
   }
 
   return salidas
-    .filter((salida) => salida.estado !== "planificada")
+    .filter((salida) => {
+      if (salida.estado !== "planificada") return true;
+      return (
+        salida.estructura_tarifaria === "time_charter" &&
+        !!salida.fecha_inicio &&
+        salida.fecha_inicio.slice(0, 10) <= hoy
+      );
+    })
     .map((salida) => {
       const valor = Number(salida.valor ?? 0);
       const facturado = facturadoPorSalida.get(salida.id) ?? 0;
