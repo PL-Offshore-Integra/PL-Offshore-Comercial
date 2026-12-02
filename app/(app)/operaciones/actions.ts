@@ -10,6 +10,7 @@ import {
   calcularValor,
   comisionTotal,
   diasDeOperacion,
+  estadoDeSalida,
   estructuraValida,
   type Concepto,
 } from "@/lib/types";
@@ -102,7 +103,13 @@ function fields(formData: FormData) {
     valor: valorDeLaSalida(formData, inicio, fin),
     comision_total: comisionDeLaSalida(formData, inicio, fin),
 
-    estado: str(formData, "estado") ?? "planificada",
+    // El estado se deduce de las fechas; lo unico manual es cancelar. Lo que se
+    // guarda es un respaldo: las pantallas lo recalculan con estadoDeSalida().
+    estado: estadoDeSalida({
+      estado: formData.get("cancelada") ? "cancelada" : null,
+      fecha_inicio: inicio,
+      fecha_fin: fin,
+    }),
     comentarios: str(formData, "comentarios"),
   };
 }

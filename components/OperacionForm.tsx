@@ -5,7 +5,7 @@ import { useState } from "react";
 import { BotonGuardar } from "@/components/BotonGuardar";
 import BuquePicker from "@/components/BuquePicker";
 import ZonaPicker from "@/components/ZonaPicker";
-import { aInputLocal, diasLegibles } from "@/lib/fechas";
+import { aInputLocal, aTimestamp, diasLegibles } from "@/lib/fechas";
 import {
   calcularValor,
   camposConAdicionales,
@@ -13,6 +13,7 @@ import {
   CONTRATACIONES,
   desgloseValor,
   diasDeOperacion,
+  estadoDeSalida,
   ESTADOS_OPERACION,
   IVAS,
   MONEDAS,
@@ -145,6 +146,7 @@ export default function OperacionForm({
   const [moneda, setMoneda] = useState<Moneda>(operacion?.moneda ?? proyecto.moneda ?? "USD");
   const [inicio, setInicio] = useState(aInputLocal(operacion?.fecha_inicio));
   const [fin, setFin] = useState(aInputLocal(operacion?.fecha_fin));
+  const [cancelada, setCancelada] = useState(operacion?.estado === "cancelada");
 
   // El cliente y el buque madre viven en estado porque de ellos sale el nombre
   // sugerido.
@@ -344,13 +346,36 @@ export default function OperacionForm({
         </div>
         <div className="fg">
           <label>Estado</label>
-          <select name="estado" defaultValue={operacion?.estado ?? "planificada"}>
-            {ESTADOS_OPERACION.map((e) => (
-              <option key={e.id} value={e.id}>
-                {e.label}
-              </option>
-            ))}
-          </select>
+          {/* El estado sale de las fechas: nadie lo elige. Lo unico manual es
+              cancelar. */}
+          <input
+            value={
+              ESTADOS_OPERACION.find(
+                (e) =>
+                  e.id ===
+                  estadoDeSalida({
+                    estado: cancelada ? "cancelada" : null,
+                    fecha_inicio: aTimestamp(inicio || null),
+                    fecha_fin: aTimestamp(fin || null),
+                  })
+              )?.label ?? ""
+            }
+            readOnly
+          />
+          <label style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 6 }}>
+            <input
+              type="checkbox"
+              name="cancelada"
+              checked={cancelada}
+              onChange={(e) => setCancelada(e.target.checked)}
+              style={{ width: "auto" }}
+            />
+            Cancelada
+          </label>
+          <span className="hint">
+            Se deduce de las fechas: sin inicio o a futuro, planificada; ya empezo, en curso; ya
+            paso la fecha de fin, finalizada.
+          </span>
         </div>
         <div className="fg">
           <label>Proyecto</label>

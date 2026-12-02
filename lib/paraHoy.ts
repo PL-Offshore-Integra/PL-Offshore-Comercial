@@ -4,7 +4,13 @@ import {
   type PendienteDeFacturar,
 } from "@/lib/facturas";
 import { diasEntre } from "@/lib/fechas";
-import { estadoDeFactura, type FacturaListada, type Moneda, type Operacion } from "@/lib/types";
+import {
+  estadoDeFactura,
+  estadoDeSalida,
+  type FacturaListada,
+  type Moneda,
+  type Operacion,
+} from "@/lib/types";
 
 // "Para hoy": lo primero que mira quien arranca el dia en Comercial.
 //
@@ -80,9 +86,9 @@ export function calcularParaHoy(
     facturasParaDescontar
   );
 
-  const terminadas = pendientes.filter((p) => p.salida.estado === "finalizada");
+  const terminadas = pendientes.filter((p) => estadoDeSalida(p.salida) === "finalizada");
   const enCurso = pendientes
-    .filter((p) => p.salida.estado === "en_curso")
+    .filter((p) => estadoDeSalida(p.salida) === "en_curso")
     .sort((a, b) => (a.salida.fecha_inicio ?? "").localeCompare(b.salida.fecha_inicio ?? ""));
 
   const esperas = esperaParaFacturar(

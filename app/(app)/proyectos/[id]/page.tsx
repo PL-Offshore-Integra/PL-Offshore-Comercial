@@ -19,6 +19,7 @@ import { createClient } from "@/lib/supabase/server";
 import {
   diasDeOperacion,
   estadoDeFactura,
+  estadoDeSalida,
   ESTADOS_OPERACION,
   etiquetaFactura,
   netoDeFactura,
@@ -291,7 +292,7 @@ export default async function ProyectoPage({
               <tbody>
                 {operaciones.map((o) => {
                   const etiqueta =
-                    ESTADOS_OPERACION.find((e) => e.id === o.estado) ?? ESTADOS_OPERACION[0];
+                    ESTADOS_OPERACION.find((e) => e.id === estadoDeSalida(o)) ?? ESTADOS_OPERACION[0];
                   const dias = diasDeOperacion(o.fecha_inicio, o.fecha_fin);
                   return (
                     <tr key={o.id}>

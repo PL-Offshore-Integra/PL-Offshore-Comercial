@@ -649,6 +649,30 @@ export const ESTADOS_OPERACION: { id: EstadoOperacion; label: string; color: str
   { id: "cancelada", label: "Cancelada", color: "b-red" },
 ];
 
+// El estado de una salida SE DEDUCE DE SUS FECHAS; nadie lo elige.
+//
+//   cancelada     marcada a mano: es lo unico que las fechas no dicen
+//   planificada   sin fecha de inicio, o inicio todavia en el futuro
+//   finalizada    la fecha de fin ya paso
+//   en curso      ya empezo y no termino (o todavia no tiene fecha de fin)
+//
+// Es la unica fuente: el tablero, "Para hoy", Facturacion y las listas usan
+// esta funcion y no la columna `estado`, que solo guarda un respaldo y la
+// marca de cancelada. Asi una salida que arranco no sigue "planificada" porque
+// alguien se olvido de cambiarla (le paso al 11.º hire statement del Dama).
+export function estadoDeSalida(
+  s: { estado?: string | null; fecha_inicio?: string | null; fecha_fin?: string | null },
+  ahora: Date = new Date()
+): EstadoOperacion {
+  if (s.estado === "cancelada") return "cancelada";
+  const t = ahora.getTime();
+  const inicio = s.fecha_inicio ? Date.parse(s.fecha_inicio) : NaN;
+  const fin = s.fecha_fin ? Date.parse(s.fecha_fin) : NaN;
+  if (Number.isNaN(inicio) || inicio > t) return "planificada";
+  if (!Number.isNaN(fin) && fin <= t) return "finalizada";
+  return "en_curso";
+}
+
 export interface Operacion {
   id: string;
   nro_operacion: string | null;

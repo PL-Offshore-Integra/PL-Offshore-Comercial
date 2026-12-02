@@ -18,6 +18,7 @@ import type { ProyectoBroker } from "@/lib/alertaBroker";
 import {
   CONTRATACIONES,
   estadoDeFactura,
+  estadoDeSalida,
   netoDeFactura,
   type FacturaListada,
   type Moneda,
@@ -279,7 +280,7 @@ export default function Tablero({
 
   // Las salidas que estan corriendo ahora, con los mismos filtros (el año es el
   // de su fecha de inicio, igual que en el resto del tablero).
-  const salidasEnCurso = sal.filter((s) => s.estado === "en_curso");
+  const salidasEnCurso = sal.filter((s) => estadoDeSalida(s) === "en_curso");
   const enCursoPorProyecto = [
     ...salidasEnCurso.reduce((m, s) => {
       m.set(s.proyecto_id, [...(m.get(s.proyecto_id) ?? []), s]);
