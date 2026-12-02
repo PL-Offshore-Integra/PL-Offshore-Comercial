@@ -260,6 +260,59 @@ async function guardarTarifas(supabase: Cliente, id: string, formData: FormData)
 }
 
 // ------------------------------------------------------------
+// Contrato y adendas (0043)
+//
+// El primer periodo de un proyecto es el contrato original; los siguientes,
+// adendas en orden. La tarifa y las fechas con hora vienen del formulario.
+// ------------------------------------------------------------
+
+export async function crearPeriodo(proyectoId: string, formData: FormData) {
+  const supabase = await createClient();
+
+  const desde = aTimestamp(String(formData.get("desde") ?? "") || null);
+  const hasta = aTimestamp(String(formData.get("hasta") ?? "") || null);
+  if (!desde) throw new Error("Falta la fecha de inicio del periodo.");
+  if (hasta && Date.parse(hasta) <= Date.parse(desde)) {
+    throw new Error("El periodo termina antes de empezar.");
+  }
+
+  const { data: previos, error: eLee } = await supabase
+    .from("proyecto_periodos")
+    .select("orden")
+    .eq("proyecto_id", proyectoId);
+  if (eLee) throw new Error(eLee.message);
+  const hayOriginal = (previos ?? []).length > 0;
+  const orden = Math.max(0, ...(previos ?? []).map((p: { orden: number }) => p.orden)) + 1;
+
+  const tarifa = String(formData.get("tarifa_diaria") ?? "").trim();
+  const referencia = String(formData.get("referencia") ?? "").trim();
+  const notas = String(formData.get("notas") ?? "").trim();
+  const firmado = String(formData.get("firmado_el") ?? "").trim();
+
+  const { error } = await supabase.from("proyecto_periodos").insert({
+    proyecto_id: proyectoId,
+    orden,
+    tipo: hayOriginal ? "adenda" : "contrato",
+    referencia: referencia || null,
+    desde,
+    hasta,
+    tarifa_diaria: tarifa === "" ? null : Number(tarifa),
+    firmado_el: firmado || null,
+    notas: notas || null,
+  });
+  if (error) throw new Error(error.message);
+
+  revalidatePath(`/proyectos/${proyectoId}`);
+}
+
+export async function borrarPeriodo(proyectoId: string, periodoId: string) {
+  const supabase = await createClient();
+  const { error } = await supabase.from("proyecto_periodos").delete().eq("id", periodoId);
+  if (error) throw new Error(error.message);
+  revalidatePath(`/proyectos/${proyectoId}`);
+}
+
+// ------------------------------------------------------------
 // Documentacion · el contrato firmado y el resto
 //
 // Mismo bucket privado y misma mecanica que los adjuntos de oportunidad: la

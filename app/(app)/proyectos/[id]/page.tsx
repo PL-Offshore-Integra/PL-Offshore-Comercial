@@ -6,6 +6,7 @@ import {
   borrarAdjuntoProyecto,
   borrarProyecto,
 } from "@/app/(app)/proyectos/actions";
+import ContratoYAdendas from "@/components/ContratoYAdendas";
 import RepartoBroker from "@/components/RepartoBroker";
 import SubirAdjuntos from "@/components/SubirAdjuntos";
 import { pesoLegible } from "@/lib/adjuntos";
@@ -27,6 +28,7 @@ import {
   type Proyecto,
   type ProyectoAdjunto,
   type ProyectoParticipacion,
+  type ProyectoPeriodo,
   type ProyectoTarifa,
 } from "@/lib/types";
 
@@ -137,6 +139,13 @@ export default async function ProyectoPage({
   const movimientosBroker = (movs ?? []) as BrokerMovimiento[];
   const esBroker = participaciones.length > 0 || movimientosBroker.length > 0;
 
+  const { data: per } = await supabase
+    .from("proyecto_periodos")
+    .select("*")
+    .eq("proyecto_id", id)
+    .order("orden", { ascending: true });
+  const periodos = (per ?? []) as ProyectoPeriodo[];
+
   const hoy = hoyEnArgentina();
   const facturado = facturas.reduce((a, f) => a + Number(f.importe ?? 0), 0);
   const cobrado = facturas
@@ -185,6 +194,15 @@ export default async function ProyectoPage({
         empresas={empresas}
         contactos={contactos}
         zonas={zonas}
+      />
+
+      {/* El contrato original y sus adendas (0043): cuanto fue el original y
+          cuanto se fue extendiendo. */}
+      <ContratoYAdendas
+        proyectoId={proyecto.id}
+        periodos={periodos}
+        moneda={proyecto.moneda}
+        facturado={facturado}
       />
 
       {/* Las salidas. Es el tercer eje del modelo: el proyecto dice para quien

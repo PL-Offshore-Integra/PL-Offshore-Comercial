@@ -603,9 +603,26 @@ export interface ProyectoTarifa {
   created_at: string;
 }
 
+// El contrato original y sus adendas (0043). `tipo` 'contrato' es el original
+// —uno solo por proyecto—; el resto son adendas.
+export interface ProyectoPeriodo {
+  id: string;
+  proyecto_id: string;
+  orden: number;
+  tipo: "contrato" | "adenda";
+  referencia: string | null;
+  desde: string;
+  hasta: string | null;
+  tarifa_diaria: number | null;
+  firmado_el: string | null;
+  notas: string | null;
+  created_at: string;
+}
+
 export interface ProyectoAdjunto {
   id: string;
   proyecto_id: string;
+  periodo_id?: string | null;
   // El contrato firmado se guarda aparte del resto: es el documento que se
   // busca, no uno mas de la pila.
   clase: "contrato" | "otro";
