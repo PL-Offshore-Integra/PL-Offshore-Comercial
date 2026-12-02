@@ -200,6 +200,16 @@ export default function ProyectosTabla({
                 Hire statement
               </Link>
             )}
+            {/* Los contratos por BIMCO (time charter) se extienden por adendas:
+                el boton lleva directo al alta, con el formulario abierto. */}
+            {p.estructura_tarifaria === "time_charter" && (
+              <Link
+                href={`/proyectos/${p.id}?adenda=1#contrato-y-adendas`}
+                className="btn btn-ghost btn-sm"
+              >
+                Adenda
+              </Link>
+            )}
             {/* En dia garantizado (Service Management) el documento que se le
                 manda al cliente es el calculo del viaje: se llega por la hoja
                 de una salida nueva, que lo calcula en vivo. */}

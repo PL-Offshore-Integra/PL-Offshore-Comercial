@@ -42,10 +42,13 @@ function plata(valor: number, moneda: string) {
 
 export default async function ProyectoPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ adenda?: string }>;
 }) {
   const { id } = await params;
+  const { adenda } = await searchParams;
   const supabase = await createClient();
 
   const { data } = await supabase.from("proyectos").select("*").eq("id", id).single();
@@ -203,6 +206,7 @@ export default async function ProyectoPage({
         periodos={periodos}
         moneda={proyecto.moneda}
         facturado={facturado}
+        abrirAlta={adenda === "1"}
       />
 
       {/* Las salidas. Es el tercer eje del modelo: el proyecto dice para quien

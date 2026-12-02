@@ -22,7 +22,9 @@ export default function ContratoYAdendas({
   periodos,
   moneda,
   facturado,
+  abrirAlta = false,
 }: {
+  abrirAlta?: boolean;
   proyectoId: string;
   periodos: ProyectoPeriodo[];
   moneda: string;
@@ -35,7 +37,7 @@ export default function ContratoYAdendas({
   const anchoOriginal = r.original && total > 0 ? (r.original.monto / total) * 100 : 0;
 
   return (
-    <div className="card">
+    <div className="card" id="contrato-y-adendas">
       <div className="card-title">
         <span>
           Contrato y adendas
@@ -157,7 +159,7 @@ export default function ContratoYAdendas({
         </>
       )}
 
-      <details>
+      <details open={abrirAlta}>
         <summary className="btn btn-amarillo btn-sm" style={{ display: "inline-block" }}>
           {hayOriginal ? "Nueva adenda" : "Cargar el contrato original"}
         </summary>
