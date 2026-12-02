@@ -15,6 +15,7 @@ import { plantillaDesdeProyecto } from "@/app/(app)/plantillas/actions";
 import { leerMaestroClientes } from "@/lib/clientes";
 import { leerZonasPara } from "@/lib/zonas";
 import { diasLegibles, fechaHoraLegible, fechaLegible, hoyEnArgentina } from "@/lib/fechas";
+import { ETIQUETA_OC, estadoDeOC } from "@/lib/oc";
 import { createClient } from "@/lib/supabase/server";
 import {
   diasDeOperacion,
@@ -300,6 +301,14 @@ export default async function ProyectoPage({
                       <td className="cel-compania">{o.nombre}</td>
                       <td>
                         <span className={`badge ${etiqueta.color}`}>{etiqueta.label}</span>
+                        {esHireStatement.has(o.id) && estadoDeOC(o, facturas) && (
+                          <span
+                            className={`badge ${ETIQUETA_OC[estadoDeOC(o, facturas)!].color}`}
+                            style={{ marginLeft: 6 }}
+                          >
+                            {ETIQUETA_OC[estadoDeOC(o, facturas)!].label}
+                          </span>
+                        )}
                       </td>
                       <td className="text-muted">{o.buque ?? "—"}</td>
                       <td className="text-muted">{o.cliente_final ?? "—"}</td>

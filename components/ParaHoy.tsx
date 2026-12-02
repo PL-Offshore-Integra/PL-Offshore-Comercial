@@ -41,7 +41,8 @@ export default function ParaHoy({
   // Oportunidades en curso sin contacto hace mas de DIAS_FRIA dias.
   frias?: OportunidadFria[];
 }) {
-  const { vencidas, paraFacturar, enCurso, esperando } = datos;
+  const { vencidas, paraFacturar, enCurso, esperando, esperandoOC } = datos;
+  const sinOC = new Set(esperandoOC);
   const alertasBroker = alertasDeBroker(proyectosBroker, hoy);
   const todoAlDia =
     vencidas.length === 0 &&
@@ -130,7 +131,14 @@ export default function ParaHoy({
                 {paraFacturar.map(({ pendiente: p, desdeFin, consultar }) => (
                   <tr key={p.salida.id}>
                     <td className="text-mono cel-nro">{p.salida.nro_operacion ?? "-"}</td>
-                    <td className="cel-compania">{p.salida.nombre}</td>
+                    <td className="cel-compania">
+                      {p.salida.nombre}
+                      {sinOC.has(p.salida.id) && (
+                        <span className="badge b-amber" style={{ marginLeft: 6 }}>
+                          Esperando OC
+                        </span>
+                      )}
+                    </td>
                     <td className="text-muted">{p.salida.buque ?? "—"}</td>
                     <td className="text-mono">
                       {fechaLegible(p.salida.fecha_fin)}
@@ -217,6 +225,7 @@ export default function ParaHoy({
                     {p.salida.nro_operacion ?? p.salida.nombre}
                   </Link>{" "}
                   {plata(p.salida.moneda, p.pendiente)}
+                  {sinOC.has(p.salida.id) && " (esperando OC)"}
                 </span>
               ))}
               .{" "}

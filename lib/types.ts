@@ -705,6 +705,10 @@ export interface Operacion {
   iva: Iva;
   estructura_tarifaria: EstructuraTarifaria;
   valor: number;
+  // Orden de compra del cliente para esta salida (0051). El PDF es un adjunto
+  // de clase "oc".
+  oc_numero?: string | null;
+  oc_recibida_el?: string | null;
   // Lo que se le paga al broker por esta salida: dias × comision (0024). Cero
   // si la salida no es Broker.
   comision_total: number;
@@ -733,7 +737,7 @@ export interface OperacionAdjunto {
   operacion_id: string;
   // Los dos documentos que se arman por salida y se le mandan al cliente para
   // que de el OK: el calculo de la tarifa y el statement of facts.
-  clase: "calculo" | "sof" | "otro";
+  clase: "calculo" | "sof" | "oc" | "otro";
   nombre: string;
   path: string;
   tipo: string | null;

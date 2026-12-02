@@ -7,9 +7,11 @@ import {
   borrarOperacion,
 } from "@/app/(app)/operaciones/actions";
 import ImprimirCalculo from "@/components/ImprimirCalculo";
+import OrdenDeCompra from "@/components/OrdenDeCompra";
 import SubirAdjuntos from "@/components/SubirAdjuntos";
 import { pesoLegible } from "@/lib/adjuntos";
-import { diasLegibles, fechaHoraSiLaTiene } from "@/lib/fechas";
+import { diasLegibles, fechaHoraLegible, fechaHoraSiLaTiene, fechaLegible } from "@/lib/fechas";
+import { estadoDeOC } from "@/lib/oc";
 import { EXTRAS } from "@/lib/renglones";
 import { createClient } from "@/lib/supabase/server";
 import { leerZonasPara } from "@/lib/zonas";
@@ -96,6 +98,39 @@ export default async function OperacionPage({
       if (u.signedUrl && u.path) firmadas.set(u.path, u.signedUrl);
     }
   }
+
+  // Orden de compra del cliente (0051): solo aplica a los hire statements.
+  const { data: factOp } = await supabase
+    .from("facturas_listado")
+    .select("operacion_id")
+    .eq("operacion_id", opId);
+  const estadoOC = esHire ? estadoDeOC(operacion, factOp ?? []) : null;
+  const pdfsOC = adjuntos
+    .filter((a) => a.clase === "oc")
+    .map((a) => ({
+      id: a.id,
+      nombre: a.nombre,
+      url: firmadas.get(a.path) ?? null,
+      tamano: a.tamano_bytes,
+      quitar: borrarAdjuntoOperacion.bind(null, a.id, a.path),
+    }));
+  const mailOC = {
+    asunto: `OC ${operacion.oc_numero ?? ""} · ${proyecto.compania ?? ""} · ${operacion.nombre}`.trim(),
+    cuerpo: [
+      "Hola,",
+      "",
+      `Recibimos la orden de compra ${operacion.oc_numero ?? ""} de ${proyecto.compania ?? "el cliente"}${operacion.oc_recibida_el ? ` el ${fechaLegible(operacion.oc_recibida_el)}` : ""}.`,
+      "",
+      `Hire statement: ${operacion.nombre}`,
+      `Buque: ${operacion.buque ?? proyecto.buque ?? "—"}`,
+      `Periodo: ${fechaHoraLegible(operacion.fecha_inicio)} al ${fechaHoraLegible(operacion.fecha_fin)}`,
+      `Importe (neto): ${usd(totalHire)}`,
+      "",
+      "Adjunto la OC para que se emita la factura.",
+      "",
+      "Gracias.",
+    ].join("\n"),
+  };
 
   const guardar = actualizarOperacion.bind(null, operacion.id);
   const eliminar = borrarOperacion.bind(null, operacion.id);
@@ -212,6 +247,19 @@ export default async function OperacionPage({
           operacion={operacion}
           tarifas={tarifas}
           zonas={zonas}
+        />
+      )}
+
+      {esHire && (
+        <OrdenDeCompra
+          operacionId={operacion.id}
+          proyectoId={proyecto.id}
+          estado={estadoOC}
+          numero={operacion.oc_numero ?? null}
+          recibidaEl={operacion.oc_recibida_el ?? null}
+          pdfs={pdfsOC}
+          usado={pesaCargado}
+          mail={mailOC}
         />
       )}
 

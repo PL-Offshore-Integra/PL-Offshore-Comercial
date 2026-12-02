@@ -52,6 +52,9 @@ export type ParaHoy = {
   // Salidas terminadas que todavia no se pueden facturar por la espera del
   // cliente. Se cuentan para decirlo, no se listan.
   esperando: number;
+  // Hire statements (time charter) con plata sin facturar y sin orden de
+  // compra cargada: hay que pedirsela al cliente antes de facturar.
+  esperandoOC: string[];
 };
 
 type ProyectoMin = { id: string; cliente_empresa_id: string | null; estructura_tarifaria: string };
@@ -110,11 +113,20 @@ export function calcularParaHoy(
     // Lo mas viejo primero; lo que no tiene fecha de fin, al final.
     .sort((a, b) => (b.desdeFin ?? -1) - (a.desdeFin ?? -1));
 
+  const esperandoOC = [...terminadas, ...enCurso]
+    .filter(
+      (p) =>
+        proyectoPorId.get(p.salida.proyecto_id)?.estructura_tarifaria === "time_charter" &&
+        !p.salida.oc_numero
+    )
+    .map((p) => p.salida.id);
+
   return {
     vencidas,
     paraFacturar,
     enCurso,
     esperando: esperas.filter((e) => !e.habilitado).length,
+    esperandoOC,
   };
 }
 

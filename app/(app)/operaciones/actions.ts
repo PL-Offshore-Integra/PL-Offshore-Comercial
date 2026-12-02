@@ -432,6 +432,30 @@ async function guardarTarifas(supabase: Cliente, id: string, formData: FormData)
 // tarifa y el statement of facts.
 // ------------------------------------------------------------
 
+// La orden de compra del cliente para este hire statement (0051). Numero y
+// fecha en que llego; el PDF va aparte, como adjunto de clase "oc". Vacio los
+// dos campos = se borra la OC.
+export async function guardarOrdenDeCompra(
+  operacionId: string,
+  proyectoId: string,
+  formData: FormData
+) {
+  const supabase = await createClient();
+  const numero = str(formData, "oc_numero");
+  const fecha = str(formData, "oc_recibida_el");
+  if (fecha && !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) throw new Error("La fecha de la OC no es valida.");
+
+  const { error } = await supabase
+    .from("operaciones")
+    .update({ oc_numero: numero, oc_recibida_el: numero ? fecha : null })
+    .eq("id", operacionId);
+  if (error) throw new Error(error.message);
+
+  revalidatePath(`/proyectos/${proyectoId}/operaciones/${operacionId}`);
+  revalidatePath(`/proyectos/${proyectoId}`);
+  revalidatePath("/dashboard");
+}
+
 export async function borrarAdjuntoOperacion(adjuntoId: string, path: string) {
   const supabase = await createClient();
 

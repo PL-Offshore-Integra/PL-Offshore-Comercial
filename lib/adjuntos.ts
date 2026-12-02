@@ -63,7 +63,7 @@ export const ADJUNTOS: Record<
     tabla: "operacion_adjuntos",
     fk: "operacion_id",
     carpeta: "operaciones",
-    clases: ["calculo", "sof", "otro"],
+    clases: ["calculo", "sof", "oc", "otro"],
     comoSeLlama: "esta salida",
   },
 };
