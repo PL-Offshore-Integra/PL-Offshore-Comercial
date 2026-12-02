@@ -32,6 +32,8 @@ export default function ParaHoy({
   hoy,
   alElegir,
   frias = [],
+  otrosAnios = [],
+  alElegirAnio,
 }: {
   datos: Datos;
   proyectosBroker: ProyectoBroker[];
@@ -40,6 +42,10 @@ export default function ParaHoy({
   alElegir: (estado: EstadoDeCobranza) => void;
   // Oportunidades en curso sin contacto hace mas de DIAS_FRIA dias.
   frias?: OportunidadFria[];
+  // Facturas vencidas de años que el filtro deja afuera, por año de emision.
+  otrosAnios?: { anio: string; cantidad: number; montos: [Moneda, number][] }[];
+  // Cambia el filtro de año del tablero para ir a verlas.
+  alElegirAnio?: (anio: string) => void;
 }) {
   const { vencidas, paraFacturar, enCurso, esperando, esperandoOC } = datos;
   const sinOC = new Set(esperandoOC);
@@ -48,7 +54,8 @@ export default function ParaHoy({
     vencidas.length === 0 &&
     paraFacturar.length === 0 &&
     alertasBroker.length === 0 &&
-    frias.length === 0;
+    frias.length === 0 &&
+    otrosAnios.length === 0;
 
   return (
     <div className="card mb16">
@@ -211,6 +218,27 @@ export default function ParaHoy({
             </table>
           </div>
         </>
+      )}
+
+      {otrosAnios.length > 0 && (
+        <p className="text-muted" style={{ fontSize: 13, margin: "12px 0 0" }}>
+          Hay facturas vencidas de otros años que este filtro no muestra:{" "}
+          {otrosAnios.map((o, i) => (
+            <span key={o.anio}>
+              {i > 0 && " · "}
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => alElegirAnio?.(o.anio)}
+                title={`Ver ${o.anio} en el tablero`}
+              >
+                {o.anio}
+              </button>{" "}
+              {o.cantidad} {o.cantidad === 1 ? "factura" : "facturas"} · {montos(o.montos)}
+            </span>
+          ))}
+          .
+        </p>
       )}
 
       {(enCurso.length > 0 || esperando > 0) && (

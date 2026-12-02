@@ -278,6 +278,27 @@ export default function Tablero({
   // facturado se descuenta con TODAS las facturas.
   const paraHoy = calcularParaHoy(fact, sal, proyectos, empresas, hoy, facturas);
 
+  // Facturas vencidas de OTROS años que el filtro deja afuera: con un año
+  // elegido no se ven en ningun lado. Con "Todos" ya entran en "Vencidas".
+  // Se cuentan con todas las facturas, sin mes, buque ni contratacion.
+  const vencidasOtrosAnios =
+    anio === "todos"
+      ? []
+      : [
+          ...facturas
+            .filter((f) => anioDe(f.fecha_emision) !== anio && estadoDeFactura(f, hoy) === "vencida")
+            .reduce((m, f) => {
+              const a = anioDe(f.fecha_emision) ?? "sin fecha";
+              const t = m.get(a) ?? { anio: a, cantidad: 0, montos: new Map<Moneda, number>() };
+              t.cantidad += 1;
+              t.montos.set(f.moneda, (t.montos.get(f.moneda) ?? 0) + netoDeFactura(f));
+              return m.set(a, t);
+            }, new Map<string, { anio: string; cantidad: number; montos: Map<Moneda, number> }>())
+            .values(),
+        ]
+          .sort((a, b) => b.anio.localeCompare(a.anio))
+          .map((t) => ({ anio: t.anio, cantidad: t.cantidad, montos: [...t.montos.entries()] }));
+
   // Las salidas que estan corriendo ahora, con los mismos filtros (el año es el
   // de su fecha de inicio, igual que en el resto del tablero).
   const salidasEnCurso = sal.filter((s) => estadoDeSalida(s) === "en_curso");
@@ -554,6 +575,8 @@ export default function Tablero({
           proyectosBroker={anio === "todos" || anio === hoy.slice(0, 4) ? proyectosBroker : []}
           hoy={hoy}
           alElegir={setEstado}
+          otrosAnios={vencidasOtrosAnios}
+          alElegirAnio={setAnio}
           frias={oportunidadesFrias(enCurso, hoy)}
         />
       )}
