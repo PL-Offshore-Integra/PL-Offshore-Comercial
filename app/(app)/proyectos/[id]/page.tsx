@@ -100,7 +100,27 @@ export default async function ProyectoPage({
     .select("*")
     .eq("proyecto_id", id)
     .order("fecha_inicio", { ascending: false, nullsFirst: false });
-  const operaciones = (sal ?? []) as Operacion[];
+  // Ordenadas por buque y, dentro de cada buque, de la mas reciente a la mas
+  // vieja. Sin esto los statements del buque y las liquidaciones de la lancha
+  // se intercalan por fecha y la lista no se puede leer de corrido. Los buques
+  // van en el orden de su salida mas reciente; las salidas sin buque, al final.
+  const salidasOrdenadas = (sal ?? []) as Operacion[];
+  const ultimoPorBuque = new Map<string, string>();
+  for (const o of salidasOrdenadas) {
+    const k = o.buque ?? "";
+    const f = o.fecha_inicio ?? "";
+    if (f >= (ultimoPorBuque.get(k) ?? "")) ultimoPorBuque.set(k, f);
+  }
+  const operaciones = [...salidasOrdenadas].sort((a, b) => {
+    const ka = a.buque ?? "";
+    const kb = b.buque ?? "";
+    if (ka !== kb) {
+      if (!ka) return 1;
+      if (!kb) return -1;
+      return (ultimoPorBuque.get(kb) ?? "").localeCompare(ultimoPorBuque.get(ka) ?? "");
+    }
+    return (b.fecha_inicio ?? "").localeCompare(a.fecha_inicio ?? "");
+  });
 
   // Las salidas con renglones son hire statements: tienen documento para exportar.
   const { data: conRen } = operaciones.length
