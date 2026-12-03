@@ -33,7 +33,9 @@ export default function AlertasBroker({
                 <strong>
                   {p.nro.replace("-2026", "")} · {p.nombre.replace("Broker FIT · ", "")}:
                 </strong>{" "}
-                {a.sinCubrir > 0
+                {p.mesVencido
+                  ? `ya se puede ${p.pideOC ? "pedir la OC y " : ""}facturar el periodo ${fechaLegible(a.sugeridoDesde)} → ${fechaLegible(a.sugeridoHasta)}.`
+                  : a.sinCubrir > 0
                   ? `faltan facturar ${diasTxt(a.sinCubrir)}. Lo facturado llega hasta el ${fechaLegible(p.hasta)} y hoy es ${fechaLegible(hoy)}.`
                   : a.sinCubrir === 0
                     ? `lo facturado llega justo hasta hoy (${fechaLegible(p.hasta)}). Manana ya queda sin cubrir.`

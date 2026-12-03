@@ -9,7 +9,7 @@ type Cliente = Awaited<ReturnType<typeof createClient>>;
 export async function leerProyectosBroker(supabase: Cliente): Promise<ProyectoBroker[]> {
   const { data: proys } = await supabase
     .from("proyectos")
-    .select("id, nro_proyecto, nombre, ciclo_facturacion")
+    .select("id, nro_proyecto, nombre, compania, ciclo_facturacion")
     .eq("estructura_tarifaria", "broker")
     .order("nro_proyecto");
   const ids = (proys ?? []).map((p) => p.id as string);
@@ -36,6 +36,7 @@ export async function leerProyectosBroker(supabase: Cliente): Promise<ProyectoBr
         ultima?.periodo_desde && esPeriodoMensual(ultima.periodo_desde as string, ultima.periodo_hasta as string)
       ),
       mesVencido: p.ciclo_facturacion === "mes_vencido",
+      pideOC: /bah[ií]a grande/i.test((p.compania as string | null) ?? ""),
       tarifa: (parts ?? [])
         .filter((x) => x.proyecto_id === p.id)
         .reduce((a, x) => a + Number(x.usd_por_dia), 0),
