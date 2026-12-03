@@ -669,7 +669,7 @@ button.grafico-chip:hover{border-color:var(--navy)}
    filtros y las tarjetas dejan de ser tarjetas. */
 .no-imprimir{}
 @media print{
-  .topbar,.appbar,.crumb,.sidebar,.pagehead-actions,.no-imprimir{display:none!important}
+  .topbar,.appbar,.pagehead,.crumb,.sidebar,.pagehead-actions,.no-imprimir{display:none!important}
   .shell{grid-template-columns:1fr}
   .content{padding:0}
   .card{border:0;padding:0;margin:0 0 18px;break-inside:auto}
