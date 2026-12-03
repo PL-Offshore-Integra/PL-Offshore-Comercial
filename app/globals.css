@@ -669,7 +669,7 @@ button.grafico-chip:hover{border-color:var(--navy)}
    filtros y las tarjetas dejan de ser tarjetas. */
 .no-imprimir{}
 @media print{
-  .topbar,.sidebar,.pagehead-actions,.no-imprimir{display:none!important}
+  .topbar,.appbar,.crumb,.sidebar,.pagehead-actions,.no-imprimir{display:none!important}
   .shell{grid-template-columns:1fr}
   .content{padding:0}
   .card{border:0;padding:0;margin:0 0 18px;break-inside:auto}
@@ -727,6 +727,12 @@ button.grafico-chip:hover{border-color:var(--navy)}
   .hoja-marco{background:none;padding:0;border-radius:0}
   .hoja{width:auto;border:0;padding:0;margin:0}
 }
+/* El estado de cuenta sale sin el encabezado y el pie que el navegador agrega
+   (fecha, titulo, direccion, pagina): con margen de pagina 0 no los dibuja, y
+   el margen lo pone la hoja. */
+@page estado{size:A4;margin:0}
+.documento-estado{page:estado}
+@media print{ .documento-estado .hoja{padding:14mm} }
 .imprimir{display:flex;flex-direction:column;align-items:flex-end;gap:6px;max-width:46ch;text-align:right}
 
 /* Dentro de la hoja la tabla es mas chica que en una pantalla: es una A4 con

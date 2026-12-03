@@ -2,10 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import ImprimirCalculo from "@/components/ImprimirCalculo";
 import { esperaParaFacturar, pendienteDeFacturar } from "@/lib/facturas";
-import { diasLegibles, fechaHoraSiLaTiene, fechaLegible, hoyEnArgentina } from "@/lib/fechas";
+import { diasEntre, fechaHoraSiLaTiene, fechaLegible, hoyEnArgentina } from "@/lib/fechas";
 import { createClient } from "@/lib/supabase/server";
 import {
-  diasDeOperacion,
   estadoDeFactura,
   type FacturaListada,
   type Operacion,
@@ -96,7 +95,7 @@ export default async function EstadoDeCuentaPage({
   const totalSinCobrar = sinCobrar.reduce((a, f) => a + Number(f.importe ?? 0), 0);
 
   return (
-    <div className="documento">
+    <div className="documento documento-estado">
       {/* La barra queda afuera de la hoja: no es parte del documento. */}
       <div className="flex-between mb16 no-imprimir">
         <Link href="/facturacion" className="btn btn-ghost btn-sm">
@@ -145,14 +144,16 @@ export default async function EstadoDeCuentaPage({
                   <th>Buque</th>
                   <th>Desde</th>
                   <th>Hasta</th>
-                  <th style={{ textAlign: "right" }}>Dias</th>
+                  <th style={{ textAlign: "right" }}>Dias desde fin</th>
                   <th style={{ textAlign: "right" }}>Importe</th>
                 </tr>
               </thead>
               <tbody>
                 {listas.map(({ pendiente }) => {
                   const o = pendiente.salida;
-                  const dias = diasDeOperacion(o.fecha_inicio, o.fecha_fin);
+                  // Como en el Excel: dias corridos desde que termino la
+                  // operacion hasta hoy, en numero entero.
+                  const dias = o.fecha_fin ? diasEntre(o.fecha_fin, hoy) : null;
                   return (
                     <tr key={o.id}>
                       <td className="text-mono">{o.nro_operacion ?? "—"}</td>
@@ -161,7 +162,7 @@ export default async function EstadoDeCuentaPage({
                       <td className="text-mono">{fechaHoraSiLaTiene(o.fecha_inicio)}</td>
                       <td className="text-mono">{fechaHoraSiLaTiene(o.fecha_fin)}</td>
                       <td className="text-mono" style={{ textAlign: "right" }}>
-                        {dias === null ? "—" : diasLegibles(dias)}
+                        {dias === null ? "—" : dias}
                       </td>
                       <td className="text-mono cel-valor" style={{ textAlign: "right" }}>
                         {plata(o.moneda, pendiente.pendiente)}
@@ -226,12 +227,6 @@ export default async function EstadoDeCuentaPage({
         </div>
       )}
 
-      <div className="doc-pie">
-        Documento generado el {fechaLegible(hoy)}. Los importes no incluyen IVA.
-        {empresa.dias_de_pago
-          ? ` Condicion de pago: ${empresa.dias_de_pago} dias desde la emision de la factura.`
-          : ""}
-      </div>
         </div>
       </div>
     </div>
