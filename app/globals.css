@@ -743,6 +743,14 @@ button.grafico-chip:hover{border-color:var(--navy)}
 .hoja td{padding:7px 6px}
 .hoja .text-mono{white-space:nowrap}
 
+/* El estado de cuenta tiene siete columnas en la segunda tabla (con Neto, IVA y
+   Total): mas compacta y sin barra de desplazamiento, para que entre entera en
+   la A4 y no se corte en el PDF. */
+.documento-estado .hoja .table-wrap{overflow:visible;background:none}
+.documento-estado .hoja table{font-size:11px;width:100%}
+.documento-estado .hoja th{padding:7px 4px;letter-spacing:.05em;white-space:normal}
+.documento-estado .hoja td{padding:6px 4px}
+
 /* ── MODO PRIVADO · las cifras borrosas ───────────────────────────────── */
 /* Para mostrar la pantalla con alguien al lado, proyectar en una reunion o
    sacar una captura para un chat sin que se lean los importes. Lo prende el

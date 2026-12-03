@@ -227,7 +227,7 @@ export default async function EstadoDeCuentaPage({
                     <td className="text-mono">
                       {f.vencimiento ? fechaLegible(f.vencimiento) : "—"}
                       {estadoDeFactura(f, hoy) === "vencida" && (
-                        <span className="text-muted"> (vencida)</span>
+                        <div className="text-muted">vencida</div>
                       )}
                     </td>
                     <td className="text-mono" style={{ textAlign: "right" }}>
