@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import ImprimirCalculo from "@/components/ImprimirCalculo";
 import { esperaParaFacturar, pendienteDeFacturar } from "@/lib/facturas";
-import { diasEntre, fechaHoraSiLaTiene, fechaLegible, hoyEnArgentina } from "@/lib/fechas";
+import { diasEntre, fechaLegible, hoyEnArgentina } from "@/lib/fechas";
 import { createClient } from "@/lib/supabase/server";
 import {
   estadoDeFactura,
@@ -159,8 +159,8 @@ export default async function EstadoDeCuentaPage({
                       <td className="text-mono">{o.nro_operacion ?? "—"}</td>
                       <td>{o.nombre}</td>
                       <td className="text-muted">{o.buque ?? "—"}</td>
-                      <td className="text-mono">{fechaHoraSiLaTiene(o.fecha_inicio)}</td>
-                      <td className="text-mono">{fechaHoraSiLaTiene(o.fecha_fin)}</td>
+                      <td className="text-mono">{fechaLegible(o.fecha_inicio)}</td>
+                      <td className="text-mono">{fechaLegible(o.fecha_fin)}</td>
                       <td className="text-mono" style={{ textAlign: "right" }}>
                         {dias === null ? "—" : dias}
                       </td>
