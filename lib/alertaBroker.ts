@@ -9,6 +9,9 @@
 //     periodo que sigue.
 //   - Sin alerta: hay mas margen que eso.
 //
+// Los buques de FIT (desde diciembre de 2026) se facturan a mes vencido: el dia 1
+// se factura el mes anterior, y hasta entonces no hay alerta (`mesVencido`).
+//
 // El periodo que se sugiere sigue donde termino el ultimo y dura lo mismo que
 // los anteriores; es una sugerencia por continuidad, las fechas las confirma
 // quien factura.
@@ -27,6 +30,9 @@ export type ProyectoBroker = {
   // Se factura por mes (del 21 al 20, por ejemplo) y no cada 15 dias, como el
   // HF Hunter. Se deduce del periodo de la ultima factura.
   mensual?: boolean;
+  // Se factura a mes vencido, el primer dia del mes siguiente (FIT, desde
+  // diciembre de 2026). No hay nada que facturar hasta que el mes termina.
+  mesVencido?: boolean;
 };
 
 export type AlertaBroker = {
@@ -74,11 +80,21 @@ export function alertasDeBroker(proyectos: ProyectoBroker[], hoy: string): Alert
   for (const p of proyectos) {
     if (!p.hasta) continue;
     const sinCubrir = diasEntre(p.hasta, hoy);
-    if (sinCubrir <= -AVISO_DIAS) continue;
     const sugeridoDesde = masDias(p.hasta, 1);
-    const sugeridoHasta = p.mensual
-      ? masDias(masUnMes(sugeridoDesde), -1)
-      : masDias(sugeridoDesde, PERIODO_DIAS - 1);
+    // A mes vencido: se factura lo que queda del mes en que sigue la cobertura,
+    // y recien cuando ese mes termino. Mientras tanto no hay alerta.
+    const [y, m] = sugeridoDesde.split("-").map(Number);
+    const ultimoDelMes = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+    if (p.mesVencido) {
+      if (hoy <= ultimoDelMes) continue;
+    } else if (sinCubrir <= -AVISO_DIAS) {
+      continue;
+    }
+    const sugeridoHasta = p.mesVencido
+      ? ultimoDelMes
+      : p.mensual
+        ? masDias(masUnMes(sugeridoDesde), -1)
+        : masDias(sugeridoDesde, PERIODO_DIAS - 1);
     const sugeridoDias = diasEntre(sugeridoDesde, sugeridoHasta) + 1;
     out.push({
       proyecto: p,
