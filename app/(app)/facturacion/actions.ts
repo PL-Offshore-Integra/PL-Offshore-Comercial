@@ -67,6 +67,9 @@ function fields(formData: FormData) {
     throw new Error("La comision no puede ser mayor que el importe de la factura.");
   }
 
+  const ivaImporte = numOrNull(formData, "iva_importe");
+  if (ivaImporte !== null && ivaImporte < 0) throw new Error("El IVA no puede ser negativo.");
+
   const periodoDesde = str(formData, "periodo_desde");
   const periodoHasta = str(formData, "periodo_hasta");
   if ((periodoDesde === null) !== (periodoHasta === null)) {
@@ -88,6 +91,9 @@ function fields(formData: FormData) {
 
     importe,
     comision,
+    // Vacio = no se sabe (null); 0 = exenta. No se calcula: el IVA real
+    // sale de la factura de Xubio.
+    iva_importe: ivaImporte,
     moneda: monedaValida(str(formData, "moneda")),
 
     // El estado no se guarda: se deduce de esto. Ver `estadoDeFactura`.

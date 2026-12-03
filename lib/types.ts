@@ -1003,6 +1003,9 @@ export interface Factura {
   importe: number;
   // Lo que se le paga al broker por esta factura.
   comision: number;
+  // El IVA de la factura, en su moneda (0053). Null = no se cargo; 0 = exenta.
+  // El importe es neto: lo que se le reclama al cliente es importe + IVA.
+  iva_importe: number | null;
   moneda: Moneda;
 
   // El cobro, uno por factura. Si hay moneda de cobro, esta cobrada: la base

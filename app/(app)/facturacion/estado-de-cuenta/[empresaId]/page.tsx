@@ -51,13 +51,14 @@ export default async function EstadoDeCuentaPage({
   // Los proyectos de este cliente, y de ahi sus salidas y sus facturas.
   const { data: proy } = await supabase
     .from("proyectos")
-    .select("id, nombre, nro_proyecto, moneda")
+    .select("id, nombre, nro_proyecto, moneda, iva")
     .eq("cliente_empresa_id", empresaId);
   const proyectos = (proy ?? []) as {
     id: string;
     nombre: string;
     nro_proyecto: string | null;
     moneda: string;
+    iva: string;
   }[];
   const ids = proyectos.map((p) => p.id);
 
@@ -92,7 +93,24 @@ export default async function EstadoDeCuentaPage({
 
   const moneda = proyectos[0]?.moneda ?? "USD";
   const totalListo = listas.reduce((a, x) => a + x.pendiente.pendiente, 0);
-  const totalSinCobrar = sinCobrar.reduce((a, f) => a + Number(f.importe ?? 0), 0);
+  // Lo facturado y sin cobrar se reclama con IVA: neto + el IVA real de la
+  // factura (0053). Si a alguna no se le cargo el IVA no se inventa: queda "—"
+  // y se avisa que el total no lo incluye.
+  const totalNeto = sinCobrar.reduce((a, f) => a + Number(f.importe ?? 0), 0);
+  const totalIva = sinCobrar.reduce((a, f) => a + Number(f.iva_importe ?? 0), 0);
+  const sinIvaCargado = sinCobrar.filter((f) => f.iva_importe === null).length;
+  const totalSinCobrar = totalNeto + totalIva;
+
+  // Lo que todavia no se facturo va en neto: el IVA depende de como se emita.
+  // Se aclara segun el IVA del proyecto, como en el calculo y el hire statement.
+  const ivaDeListas = new Set(
+    listas.map((x) => proyectos.find((p) => p.id === x.pendiente.salida.proyecto_id)?.iva ?? "21")
+  );
+  const aclaracionTotal = ivaDeListas.has("21")
+    ? ivaDeListas.has("exento")
+      ? " (neto; los proyectos con IVA suman 21% mas)"
+      : " (neto, mas IVA 21%)"
+    : " (exento de IVA)";
 
   return (
     <div className="documento documento-estado">
@@ -162,7 +180,7 @@ export default async function EstadoDeCuentaPage({
                       <td className="text-mono">{fechaLegible(o.fecha_inicio)}</td>
                       <td className="text-mono">{fechaLegible(o.fecha_fin)}</td>
                       <td className="text-mono" style={{ textAlign: "right" }}>
-                        {dias === null ? "—" : dias}
+                        {dias === null || dias < 0 ? "—" : dias}
                       </td>
                       <td className="text-mono cel-valor" style={{ textAlign: "right" }}>
                         {plata(o.moneda, pendiente.pendiente)}
@@ -171,7 +189,7 @@ export default async function EstadoDeCuentaPage({
                   );
                 })}
                 <tr className="fila-total">
-                  <td colSpan={6}>Total a facturar</td>
+                  <td colSpan={6}>Total a facturar{aclaracionTotal}</td>
                   <td className="text-mono cel-valor" style={{ textAlign: "right" }}>
                     {plata(moneda, totalListo)}
                   </td>
@@ -195,7 +213,9 @@ export default async function EstadoDeCuentaPage({
                   <th>Trabajo</th>
                   <th>Emision</th>
                   <th>Vencimiento</th>
-                  <th style={{ textAlign: "right" }}>Importe</th>
+                  <th style={{ textAlign: "right" }}>Neto</th>
+                  <th style={{ textAlign: "right" }}>IVA</th>
+                  <th style={{ textAlign: "right" }}>Total</th>
                 </tr>
               </thead>
               <tbody>
@@ -210,13 +230,27 @@ export default async function EstadoDeCuentaPage({
                         <span className="text-muted"> (vencida)</span>
                       )}
                     </td>
-                    <td className="text-mono cel-valor" style={{ textAlign: "right" }}>
+                    <td className="text-mono" style={{ textAlign: "right" }}>
                       {plata(f.moneda, Number(f.importe))}
+                    </td>
+                    <td className="text-mono" style={{ textAlign: "right" }}>
+                      {f.iva_importe === null ? "—" : plata(f.moneda, Number(f.iva_importe))}
+                    </td>
+                    <td className="text-mono cel-valor" style={{ textAlign: "right" }}>
+                      {f.iva_importe === null
+                        ? "—"
+                        : plata(f.moneda, Number(f.importe) + Number(f.iva_importe))}
                     </td>
                   </tr>
                 ))}
                 <tr className="fila-total">
                   <td colSpan={4}>Total pendiente de cobro</td>
+                  <td className="text-mono" style={{ textAlign: "right" }}>
+                    {plata(moneda, totalNeto)}
+                  </td>
+                  <td className="text-mono" style={{ textAlign: "right" }}>
+                    {plata(moneda, totalIva)}
+                  </td>
                   <td className="text-mono cel-valor" style={{ textAlign: "right" }}>
                     {plata(moneda, totalSinCobrar)}
                   </td>
@@ -224,6 +258,12 @@ export default async function EstadoDeCuentaPage({
               </tbody>
             </table>
           </div>
+          {sinIvaCargado > 0 && (
+            <p className="text-muted" style={{ fontSize: 12, margin: "8px 0 0" }}>
+              {sinIvaCargado === 1 ? "Una factura no tiene" : `${sinIvaCargado} facturas no tienen`} el IVA
+              cargado: el total no lo incluye.
+            </p>
+          )}
         </div>
       )}
 

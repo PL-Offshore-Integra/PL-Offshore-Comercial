@@ -103,6 +103,11 @@ export default function FacturaForm({
   const [comision, setComision] = useState(
     factura ? String(factura.comision) : inicial ? String(inicial.comision_total) : ""
   );
+  const [iva, setIva] = useState(
+    factura?.iva_importe !== null && factura?.iva_importe !== undefined
+      ? String(factura.iva_importe)
+      : ""
+  );
   const [moneda, setMoneda] = useState<Moneda>(
     factura?.moneda ?? inicial?.moneda ?? proyecto.moneda ?? "USD"
   );
@@ -331,6 +336,24 @@ export default function FacturaForm({
             placeholder="0.00"
           />
           <span className="hint">Lo que se le paga al broker por esta factura</span>
+        </div>
+        <div className="fg">
+          <label>IVA de la factura</label>
+          <input
+            type="number"
+            step="0.01"
+            min="0"
+            className="cifra"
+            name="iva_importe"
+            value={iva}
+            onChange={(e) => setIva(e.target.value)}
+            placeholder={proyecto.iva === "exento" ? "0.00" : "Segun la factura"}
+          />
+          <span className="hint">
+            {proyecto.iva === "exento"
+              ? "El proyecto es exento: 0. Vacio si no lo sabes."
+              : "El que figura en la factura de Xubio. Vacio si no lo sabes."}
+          </span>
         </div>
         <div className="fg">
           <label>Moneda</label>
