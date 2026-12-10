@@ -495,11 +495,16 @@ export default function Tablero({
                       <th>Desde</th>
                       <th>Hasta</th>
                       <th>Dias corridos</th>
+                      <th>Facturacion</th>
                     </tr>
                   </thead>
                   <tbody>
                     {lista.map((s) => {
                       const d = diasCorridos(s.fecha_inicio);
+                      // Una salida en curso puede estar ya facturada (los hire
+                      // statements se facturan por adelantado): se dice aca, en vez
+                      // de dejar pensar que falta algo.
+                      const facturadas = facturas.filter((f) => f.operacion_id === s.id);
                       return (
                         <tr key={s.id}>
                           <td className="cel-compania">
@@ -513,6 +518,15 @@ export default function Tablero({
                             {s.fecha_fin ? fechaConHoraSiTiene(s.fecha_fin) : "sin fecha de fin"}
                           </td>
                           <td className="text-mono">{d === null ? "—" : d}</td>
+                          <td>
+                            {facturadas.length > 0 ? (
+                              <span className="badge b-green">
+                                Facturada · {facturadas.map((f) => f.nro_factura ?? "sin nro").join(", ")}
+                              </span>
+                            ) : (
+                              <span className="badge b-amber">Sin facturar</span>
+                            )}
+                          </td>
                         </tr>
                       );
                     })}
