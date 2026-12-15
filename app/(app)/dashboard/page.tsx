@@ -1,8 +1,10 @@
+import Link from "next/link";
 import Tablero from "@/components/Tablero";
 import { leerProyectosBroker } from "@/lib/alertaBrokerDatos";
-import { hoyEnArgentina } from "@/lib/fechas";
+import { diasEntre, fechaLegible, hoyEnArgentina } from "@/lib/fechas";
 import { createClient } from "@/lib/supabase/server";
 import type {
+  Evento,
   FacturaListada,
   Operacion,
   Oportunidad,
@@ -23,6 +25,26 @@ export default async function DashboardPage() {
   const hoy = hoyEnArgentina();
   const proyectosBroker = await leerProyectosBroker(supabase);
 
+  // La proxima feria en camino: la primera con fecha de hoy en adelante. Si no
+  // queda ninguna cargada se avisa, porque lo habitual es que falte pasar las
+  // del anio que viene (se editan desde el calendario).
+  const { data: proxima } = await supabase
+    .from("eventos")
+    .select("*")
+    .gte("fecha", hoy)
+    .order("fecha", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  const feria = proxima as Evento | null;
+  const diasFeria = feria ? diasEntre(hoy, feria.fecha) : null;
+  const participan = feria
+    ? [
+        feria.participa_terra_mare && "Terra Mare",
+        feria.participa_clean_sea && "Clean Sea",
+        feria.participa_parana_logistica && "Parana Logistica",
+      ].filter(Boolean)
+    : [];
+
   const [{ data: opp, error }, { data: proy }, { data: fact }, { data: sal }, { data: emp }] =
     await Promise.all([
       supabase.from("oportunidades").select("*").order("valor", { ascending: false }),
@@ -42,6 +64,28 @@ export default async function DashboardPage() {
           No se pudo cargar Supabase todavia: {error.message}.
         </div>
       )}
+
+      <div className="info-box mb16">
+        <Link href="/calendario" style={{ fontWeight: 600 }}>
+          Proxima feria
+        </Link>
+        {": "}
+        {feria ? (
+          <>
+            <strong>{feria.evento}</strong>
+            {feria.lugar ? ` · ${feria.lugar}` : ""} · {fechaLegible(feria.fecha)}
+            {diasFeria !== null &&
+              (diasFeria === 0
+                ? " · es hoy"
+                : diasFeria === 1
+                  ? " · falta 1 dia"
+                  : ` · faltan ${diasFeria} dias`)}
+            {participan.length > 0 ? ` · participa: ${participan.join(", ")}` : " · sin participante asignado"}
+          </>
+        ) : (
+          "no hay ninguna cargada por delante. Se pasan al anio que viene editando cada una en el calendario."
+        )}
+      </div>
 
       <Tablero
         oportunidades={(opp ?? []) as Oportunidad[]}

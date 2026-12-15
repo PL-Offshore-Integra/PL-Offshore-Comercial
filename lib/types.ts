@@ -482,7 +482,8 @@ export interface Tarifa {
 
 export interface Evento {
   id: string;
-  fecha: string;
+  // null = todavia sin fecha asignada (la edicion del anio que viene no se anuncio).
+  fecha: string | null;
   evento: string;
   lugar: string | null;
   referencias: string | null;

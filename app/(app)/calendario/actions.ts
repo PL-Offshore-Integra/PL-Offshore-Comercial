@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 export async function createEvento(formData: FormData) {
   const supabase = await createClient();
   const { error } = await supabase.from("eventos").insert({
-    fecha: String(formData.get("fecha")),
+    fecha: String(formData.get("fecha") || "") || null,
     evento: String(formData.get("evento")),
     lugar: String(formData.get("lugar") || "") || null,
     referencias: String(formData.get("referencias") || "") || null,
@@ -28,7 +28,7 @@ export async function updateEvento(id: string, formData: FormData) {
   const { error } = await supabase
     .from("eventos")
     .update({
-      fecha: String(formData.get("fecha")),
+      fecha: String(formData.get("fecha") || "") || null,
       evento: String(formData.get("evento")),
       lugar: String(formData.get("lugar") || "") || null,
       referencias: String(formData.get("referencias") || "") || null,

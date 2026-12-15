@@ -4,7 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import type { Evento } from "@/lib/types";
 import { createEvento } from "./actions";
 
-function diasRestantes(fecha: string): string {
+function diasRestantes(fecha: string | null): string {
+  if (!fecha) return "-";
   const dias = Math.ceil(
     (new Date(fecha).getTime() - new Date().setHours(0, 0, 0, 0)) / (1000 * 60 * 60 * 24)
   );
@@ -16,7 +17,11 @@ function diasRestantes(fecha: string): string {
 
 export default async function CalendarioPage() {
   const supabase = await createClient();
-  const { data, error } = await supabase.from("eventos").select("*").order("fecha");
+  // Las que no tienen fecha asignada van al final.
+  const { data, error } = await supabase
+    .from("eventos")
+    .select("*")
+    .order("fecha", { ascending: true, nullsFirst: false });
   const eventos = (data ?? []) as Evento[];
 
   return (
@@ -50,7 +55,13 @@ export default async function CalendarioPage() {
                   {/* Era el unico lugar del modulo que mostraba la fecha como
                       la guarda la base (2026-11-12). Todas van en
                       dd/mm/aaaa. */}
-                  <td className="text-mono">{fechaLegible(e.fecha)}</td>
+                  <td className="text-mono">
+                    {e.fecha ? (
+                      fechaLegible(e.fecha)
+                    ) : (
+                      <span className="text-muted">Sin fecha asignada</span>
+                    )}
+                  </td>
                   <td style={{ fontWeight: 600 }}>{e.evento}</td>
                   <td>{e.lugar ?? "-"}</td>
                   <td className="text-muted">{diasRestantes(e.fecha)}</td>
@@ -84,7 +95,7 @@ export default async function CalendarioPage() {
           <div className="form-grid">
             <div className="fg">
               <label>Fecha</label>
-              <input type="date" name="fecha" required />
+              <input type="date" name="fecha" />
             </div>
             <div className="fg">
               <label>Evento</label>

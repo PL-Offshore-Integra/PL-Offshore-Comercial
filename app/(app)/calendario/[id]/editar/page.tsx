@@ -25,7 +25,8 @@ export default async function EditarEventoPage({
         <div className="form-grid">
           <div className="fg">
             <label>Fecha</label>
-            <input type="date" name="fecha" defaultValue={e.fecha.slice(0, 10)} required />
+            <input type="date" name="fecha" defaultValue={e.fecha ? e.fecha.slice(0, 10) : ""} />
+            <div className="hint">Dejala vacia si todavia no se anuncio la fecha.</div>
           </div>
           <div className="fg">
             <label>Evento</label>
