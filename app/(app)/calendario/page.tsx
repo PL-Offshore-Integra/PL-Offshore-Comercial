@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { fechaLegible } from "@/lib/fechas";
 import { createClient } from "@/lib/supabase/server";
 import type { Evento } from "@/lib/types";
@@ -40,6 +41,7 @@ export default async function CalendarioPage() {
                 <th>Clean Sea</th>
                 <th>Parana Logistica</th>
                 <th>Referencias</th>
+                <th></th>
               </tr>
             </thead>
             <tbody>
@@ -63,6 +65,11 @@ export default async function CalendarioPage() {
                     ) : (
                       "-"
                     )}
+                  </td>
+                  <td>
+                    <Link href={`/calendario/${e.id}/editar`} className="tag">
+                      editar
+                    </Link>
                   </td>
                 </tr>
               ))}

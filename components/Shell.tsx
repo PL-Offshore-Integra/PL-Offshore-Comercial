@@ -162,6 +162,13 @@ function seccionFor(pathname: string) {
   if (pathname.startsWith("/plantillas/")) {
     return { grupo: "Maestros", titulo: "Plantilla", sub: "" };
   }
+  if (pathname.startsWith("/calendario/") && pathname.endsWith("/editar")) {
+    return {
+      grupo: "Eventos",
+      titulo: "Editar evento",
+      sub: "Cambiar la fecha, el lugar o quien participa. Sirve para pasar una feria al anio que viene.",
+    };
+  }
   if (pathname === "/facturacion/por-mes") {
     return {
       grupo: "Comercial",
