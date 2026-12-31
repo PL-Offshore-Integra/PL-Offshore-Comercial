@@ -245,7 +245,9 @@ export default function ProyectoForm({
           <span className="hint">Es el que sale en el documento en ingles</span>
         </div>
       </div>
-      {proyecto?.estructura_tarifaria === "broker" && (
+      {/* Sale del tipo elegido en pantalla y no del guardado: asi aparece tambien
+          al crear un proyecto Broker de cero, donde todavia no hay nada guardado. */}
+      {estructura === "broker" && (
         <div className="form-grid">
           <div className="fg">
             <label>Inicio del servicio</label>
